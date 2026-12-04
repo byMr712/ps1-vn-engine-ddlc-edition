@@ -1178,7 +1178,7 @@ void vm_render(void)
         /* Нижний пункт всегда на одной высоте: при трёх пунктах список
            начинается со 150, четвёртый поднимает его, а не уводит за
            нижний край экрана. */
-        int y = 128;
+        int y = cfg_menu_y;
         if (menu_title) {
             int tw = font_strwidth(menu_title);
             font_draw(menu_title, -1, (SCR_W - tw) / 2, 60, Z_TEXT, 255, 220, 140);
@@ -1186,14 +1186,20 @@ void vm_render(void)
         for (i = 0; i < menu_count; i++) {
             const char *it = menu_item[i];
             int iw = font_strwidth(it);
-            int ix = 8;
+            int ix = cfg_menu_align ? cfg_menu_x : (SCR_W - iw) / 2;
             int sel = (i == menu_sel);
-            if (sel)
-                box_draw(2, y + 5, 8, 8, 233, 105, 150, 0, Z_BOX);
-            font_draw(it, -1, ix + 1, y + 1, Z_TEXT, 40, 20, 30);
+            if (sel && cfg_menu_box)
+                box_draw(ix - 14, y - 3, iw + 28, 22, 40, 50, 90, 0, Z_BOX);
+            else if (sel)
+                box_draw(cfg_menu_x - 6, y + 5, 8, 8,
+                         cfg_mark_r, cfg_mark_g, cfg_mark_b, 0, Z_BOX);
+            if (cfg_menu_shadow)
+                font_draw(it, -1, ix + 1, y + 1, Z_TEXT, 40, 20, 30);
             font_draw(it, -1, ix, y, Z_TEXT,
-                      sel ? 255 : 250, sel ? 200 : 250, sel ? 220 : 250);
-            y += 24;
+                      sel ? cfg_sel_r : cfg_col_r,
+                      sel ? cfg_sel_g : cfg_col_g,
+                      sel ? cfg_sel_b : cfg_col_b);
+            y += cfg_menu_step;
         }
         fade_draw(fade_level);
         if (gal_on) gal_draw();

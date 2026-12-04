@@ -1478,7 +1478,11 @@ def read_game_info():
     а имя файла — тремя копиями в исходниках движка; смена игры требовала
     править их все и легко приводила к рассинхрону.
     """
-    info = dict(title="VN GAME", savefile="BASLUS-VN000SAVE", volume="VNGAME")
+    info = dict(title="VN GAME", savefile="BASLUS-VN000SAVE", volume="VNGAME",
+                menu_align="center", menu_x="0", menu_y="124", menu_step="26",
+                menu_box="1", menu_shadow="0",
+                menu_mark="255 220 120", menu_sel="255 235 120",
+                menu_col="150 150 150")
     path = os.path.join(ROOT, "game.txt")
     if not os.path.exists(path):
         return info
@@ -1508,7 +1512,28 @@ def read_game_info():
     except UnicodeEncodeError:
         raise SystemExit(f"game.txt: savefile «{fn}» — нужна латиница")
 
+    write_game_cfg(info)
     return info
+
+
+def write_game_cfg(info):
+    """DATA/SYS/GAME.CFG — оформление меню, читается движком на старте."""
+    os.makedirs(os.path.join(OUT, "SYS"), exist_ok=True)
+    align = 1 if info["menu_align"].strip().lower() in ("left", "1") else 0
+    lines = [
+        "# оформление меню (см. docs/gamecfg.md)",
+        f"menu_align {align}",
+        f"menu_x {info['menu_x']}",
+        f"menu_y {info['menu_y']}",
+        f"menu_step {info['menu_step']}",
+        f"menu_box {info['menu_box']}",
+        f"menu_shadow {info['menu_shadow']}",
+        f"menu_mark {info['menu_mark']}",
+        f"menu_sel {info['menu_sel']}",
+        f"menu_col {info['menu_col']}",
+    ]
+    with open(os.path.join(OUT, "SYS", "GAME.CFG"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def build_save_icon():

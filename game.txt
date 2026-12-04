@@ -11,3 +11,14 @@ savefile  BASLUS-DDLC000001
 
 # Метка тома образа: латиница, цифры, подчёркивание, до 32 символов.
 volume    DDLCDEMO
+
+# оформление меню (тест DDLC)
+menu_align left
+menu_x 8
+menu_y 128
+menu_step 24
+menu_box 0
+menu_shadow 1
+menu_mark 233 105 150
+menu_sel 255 200 220
+menu_col 250 250 250

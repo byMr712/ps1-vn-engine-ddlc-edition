@@ -26,6 +26,7 @@ psn00bsdk_add_executable(vnengine GPREL
     src/save.c
     src/voice.c
     src/settings.c
+    src/gamecfg.c
 )
 
 target_include_directories(vnengine PRIVATE ${PROJECT_SOURCE_DIR}/src)

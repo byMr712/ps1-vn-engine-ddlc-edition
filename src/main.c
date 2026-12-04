@@ -113,6 +113,10 @@ int main(void)
         die("FONT.WID", cd_last_error() == CD_ERR_READ ? 5 : 2);
     font_init((u_long *)font_tim, font_widths);
 
+    /* Оформление меню: игра задаёт его в game.txt, сборка кладёт
+       GAME.CFG на диск. Без файла остаются значения по умолчанию. */
+    gamecfg_load();
+
     /* Банк сэмплов не обязателен: без него движок работает молча. */
     if (seq_load_bank("\\DATA\\BGM\\BANK.VAB;1") < 0)
         LOG("seq: no BANK.VAB, music disabled\n");

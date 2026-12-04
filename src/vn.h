@@ -153,6 +153,14 @@ void      settings_draw(void);
 int       settings_text_q8(void);
 int       settings_sfx_vol(void);
 
+/* ---- gamecfg.c: оформление меню из DATA/SYS/GAME.CFG ---- */
+extern int cfg_menu_align, cfg_menu_x, cfg_menu_y, cfg_menu_step;
+extern int cfg_menu_box, cfg_menu_shadow;
+extern int cfg_mark_r, cfg_mark_g, cfg_mark_b;
+extern int cfg_sel_r, cfg_sel_g, cfg_sel_b;
+extern int cfg_col_r, cfg_col_g, cfg_col_b;
+void      gamecfg_load(void);
+
 
 /* Причина последнего отказа карты */
 enum { CARD_ERR_NONE = 0, CARD_ERR_NOHDR, CARD_ERR_NOSPACE, CARD_ERR_READ,
