@@ -223,6 +223,31 @@ const int char_vram_slot[CHAR_SLOTS] = {
     SLOT_CHAR0, SLOT_CHAR1, SLOT_CHAR2, SLOT_CHAR3
 };
 
+static VN_IMG ui_box_img, ui_name_img;
+
+int ui_init(const u_long *box_tim, const u_long *name_tim)
+{
+    ui_box_img.loaded = ui_name_img.loaded = 0;
+    if (img_load(&ui_box_img, box_tim) < 0) return -1;
+    if (img_load(&ui_name_img, name_tim) < 0) return -1;
+    return 0;
+}
+
+int ui_ready(void)
+{
+    return ui_box_img.loaded && ui_name_img.loaded;
+}
+
+void ui_draw_box(int x, int y)
+{
+    img_draw_ex(&ui_box_img, x, y, Z_BOX, 128, 128, 128, -1);
+}
+
+void ui_draw_name(int x, int y)
+{
+    img_draw_ex(&ui_name_img, x, y, Z_BOX, 128, 128, 128, -1);
+}
+
 void img_draw(const VN_IMG *img, int x, int y, int z)
 {
     img_draw_ex(img, x, y, z, 128, 128, 128, 0);

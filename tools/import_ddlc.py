@@ -140,6 +140,16 @@ def parse_bgs(definitions):
     return bgs
 
 
+def build_ui_art(rpa, out_project):
+    """Окно диалога и плашка имени под раскладку движка (272x68, 96x22)."""
+    ui_dir = os.path.join(out_project, "ui")
+    os.makedirs(ui_dir, exist_ok=True)
+    box = load_png(rpa, "gui/textbox.png").resize((272, 68), Image.LANCZOS)
+    box.save(os.path.join(ui_dir, "textbox.png"))
+    name = load_png(rpa, "gui/namebox.png").resize((96, 22), Image.LANCZOS)
+    name.save(os.path.join(ui_dir, "namebox.png"))
+
+
 def build_sprite(rpa, layers, out):
     canvas = Image.new("RGBA", (960, 960), (0, 0, 0, 0))
     for path in layers:
@@ -277,6 +287,16 @@ class Converter:
         clean = clean.replace("%", "%%")
         self.line(" " + clean)
 
+    def transition(self, name):
+        """Переход Ren'Py -> эффект движка."""
+        n = name.split("(")[0].strip().lower()
+        if n in ("vpunch", "hpunch"):
+            self.line("shake 0.3s")
+        elif n.startswith("flash"):
+            self.line("flash 8")
+        elif n.startswith("dissolve") or n.startswith("wipe") or n == "fade":
+            self.line("fade in 0.4s")
+
     def do_show(self, who, expr, at):
         if expr is None:
             expr = self.current.get(who, ("1a", at))[0]
@@ -385,7 +405,11 @@ class Converter:
                     for who in list(self.slots):
                         self.do_hide(who)
                     self.line("bg " + m.group(1))
-                    self.line("fade in 0.4s")
+                    wt = re.search(r'\bwith\s+([\w]+)', stripped)
+                    if wt:
+                        self.transition(wt.group(1))
+                    else:
+                        self.line("fade in 0.4s")
                 continue
 
             if stripped.startswith("show "):
@@ -394,6 +418,9 @@ class Converter:
                     at = re.search(r'\bat\s+([\w]+)', stripped)
                     at = at.group(1) if at else "center"
                     self.do_show(m.group(1), m.group(2), at)
+                    wt = re.search(r'\bwith\s+([\w]+)', stripped)
+                    if wt:
+                        self.transition(wt.group(1))
                 continue
 
             if stripped.startswith("hide "):
@@ -402,7 +429,11 @@ class Converter:
                     self.do_hide(m.group(1))
                 continue
 
-            if stripped.startswith(("play ", "stop ", "queue ", "with ",
+            if stripped.startswith("with "):
+                self.transition(stripped[5:].strip())
+                continue
+
+            if stripped.startswith(("play ", "stop ", "queue ",
                                     "window", "nvl", "pause", "$",
                                     "define ", "default ", "init",
                                     "transform ", "style ", "image ")):
@@ -578,6 +609,7 @@ def main():
         import shutil
         shutil.copyfile(title_src, title_dst)
 
+    build_ui_art(rpa, out_project)
     conv = Converter(rpa, images, bgs, art_dir)
 
     # все главы, которые лежат рядом с chain.txt

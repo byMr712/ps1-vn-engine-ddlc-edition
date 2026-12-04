@@ -143,7 +143,7 @@ KIND = {
 }
 FONT_VRAM = dict(vx=320, vy=256, bpp=4, cx=0, cy=484)
 
-TEXT_MAX_W = 280        # ширина строки в текстовом окне, пикселей
+TEXT_MAX_W = 248        # ширина строки в текстовом окне, пикселей
 TEXT_MAX_LINES = 3
 
 # --------------------------------------------------------------- шрифт
@@ -197,6 +197,26 @@ def render_glyph(font, ch, baseline):
     cell = Image.new("L", (GLYPH_W, GLYPH_H), 0)
     ImageDraw.Draw(cell).text((1, baseline), ch, fill=255, font=font, anchor="ls")
     return cell
+
+
+def build_ui():
+    """Окно диалога и плашка имени из ui/*.png — картинки, а не плашки.
+
+    Размер окна 272x68 при тексте 14 px: по ширине и низу совпадает с
+    оригиналом (272x49 в 4:3), но выше на 19 px, иначе три строки крупного
+    шрифта не влезают. Плашка имени 96x22 — того же вида, шире оригинала
+    ради того же шрифта.
+    """
+    box = os.path.join(ROOT, "ui", "textbox.png")
+    name = os.path.join(ROOT, "ui", "namebox.png")
+    if not (os.path.exists(box) and os.path.exists(name)):
+        print("UI: нет ui/textbox.png или ui/namebox.png — окно рисуется плашкой")
+        return
+    t = png_to_tim(box, 896, 0, bpp=4, cx=0, cy=486, alpha="cut")
+    open(out_path(DIR_SYS, "UI0.TIM"), "wb").write(t)
+    t = png_to_tim(name, 896, 80, bpp=4, cx=0, cy=487, alpha="cut")
+    open(out_path(DIR_SYS, "UI1.TIM"), "wb").write(t)
+    print("UI0.TIM UI1.TIM  окно диалога и плашка имени")
 
 
 def build_font():
@@ -1721,6 +1741,7 @@ def main():
 
     os.makedirs(OUT, exist_ok=True)
     widths = build_font()
+    build_ui()
     check_scene_limit()
     assets, scenes = discover_assets()
     videos, video_order = build_videos()

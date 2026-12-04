@@ -17,14 +17,16 @@ enum {
 enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU };
 
 /* Раскладка текстового окна */
-#define BOX_X    8
-#define BOX_Y  158
-#define BOX_W  304
-#define BOX_H   74
-#define TXT_X   20
-#define TXT_Y  172
-#define NAME_X  20
-#define NAME_Y  136
+#define BOX_X   24
+#define BOX_Y  170
+#define BOX_W  272
+#define BOX_H   68
+#define TXT_X   36
+#define TXT_Y  178
+#define NAME_X  74
+#define NAME_Y  153
+#define NAME_IMG_X 63
+#define NAME_IMG_Y 152
 /* Скорость печати в 1/256 символа за кадр: целыми символами медленнее
    одного за кадр (60 симв/с) не сделать, а в новеллах читают заметно
    спокойнее. 128 = полсимвола за кадр = ~30 симв/с. */
@@ -1231,11 +1233,15 @@ void vm_render(void)
         /* Окно рисуем двумя проходами: каждый смешивает 50/50, поэтому фон
            остаётся на четверть вместо половины. Игра может задать другой
            режим и цвет в game.txt (box_alpha, box_color). */
-        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H,
-                 cfg_box_r, cfg_box_g, cfg_box_b, cfg_box_abr, Z_BOX);
-        if (cfg_box_abr >= 0)   /* два прохода поверх дают 75% плотности */
+        if (ui_ready()) {
+            ui_draw_box(BOX_X, BOX_Y);
+        } else {
             box_draw(BOX_X, BOX_Y, BOX_W, BOX_H,
                      cfg_box_r, cfg_box_g, cfg_box_b, cfg_box_abr, Z_BOX);
+            if (cfg_box_abr >= 0)
+                box_draw(BOX_X, BOX_Y, BOX_W, BOX_H,
+                         cfg_box_r, cfg_box_g, cfg_box_b, cfg_box_abr, Z_BOX);
+        }
 
         if (cur_name) {
             /* Ширина плашки по самому имени: раньше было зашито 110 px,
@@ -1243,11 +1249,15 @@ void vm_render(void)
             int nw = font_strwidth(cur_name) + 24;
             if (nw < 60) nw = 60;
             if (nw > BOX_W - 8) nw = BOX_W - 8;
-            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
-                     cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
-            if (cfg_box_abr >= 0)
+            if (ui_ready()) {
+                ui_draw_name(NAME_IMG_X, NAME_IMG_Y);
+            } else {
                 box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
                          cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
+                if (cfg_box_abr >= 0)
+                    box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
+                             cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
+            }
             if (cfg_text_shadow)
                 font_draw(cur_name, -1, NAME_X + 1, NAME_Y + 1, Z_TEXT, 30, 10, 20);
             font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT,

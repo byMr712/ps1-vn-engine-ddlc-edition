@@ -17,7 +17,9 @@ static u_char script_data[SCRIPT_MAX] __attribute__((aligned(4)));
    пишет целыми секторами по 2048. Раньше тут было 24 КБ, и увеличение
    ячейки с 16 до 18 px молча упирало загрузку в чёрный экран. */
 static u_char font_tim[40 * 1024]     __attribute__((aligned(4)));
-static u_char font_widths[2048];   /* CD читает секторами, нужен запас */
+static u_char font_widths[2048];
+static u_char ui_box_tim[16 * 1024] __attribute__((aligned(4)));
+static u_char ui_name_tim[8 * 1024] __attribute__((aligned(4)));   /* CD читает секторами, нужен запас */
 
 /*
  * Фатальная ошибка. На консоли терминала нет, поэтому вместо молчаливого
@@ -112,6 +114,12 @@ int main(void)
     if (!cd_load_to("\\DATA\\SYS\\FONT.WID;1", font_widths, sizeof(font_widths), NULL))
         die("FONT.WID", cd_last_error() == CD_ERR_READ ? 5 : 2);
     font_init((u_long *)font_tim, font_widths);
+
+    /* Окно диалога и плашка имени — картинки игры. Если их нет, движок
+       рисует прежние прямоугольники. */
+    if (cd_load_to("\\DATA\\SYS\\UI0.TIM;1", ui_box_tim, sizeof(ui_box_tim), NULL) &&
+        cd_load_to("\\DATA\\SYS\\UI1.TIM;1", ui_name_tim, sizeof(ui_name_tim), NULL))
+        ui_init((u_long *)ui_box_tim, (u_long *)ui_name_tim);
 
     /* Оформление меню: игра задаёт его в game.txt, сборка кладёт
        GAME.CFG на диск. Без файла остаются значения по умолчанию. */

@@ -60,6 +60,7 @@ enum {
        код адресует их как SLOT_CHAR0 + номер. Поэтому ниже есть таблица
        перевода. */
     SLOT_CHAR3,
+    SLOT_UI0, SLOT_UI1,
     SLOT_COUNT
 };
 
@@ -91,6 +92,12 @@ int       img_load(VN_IMG *img, const u_long *tim);
 /* Загрузка с явным выбором места в VRAM. Координаты из самого TIM при этом
    игнорируются — так один и тот же спрайт можно положить в любой слот. */
 int       img_load_to(VN_IMG *img, const u_long *tim, int slot);
+
+/* ---- gfx.c: картинки окна диалога и плашки имени ---- */
+int       ui_init(const u_long *box_tim, const u_long *name_tim);
+int       ui_ready(void);
+void      ui_draw_box(int x, int y);
+void      ui_draw_name(int x, int y);
 /* Отрисовка с управлением яркостью и режимом смешивания.
    abr < 0 — как обычно; 0 — пополам с фоном; 1 — сложение. */
 void      img_draw_ex(const VN_IMG *img, int x, int y, int z,
