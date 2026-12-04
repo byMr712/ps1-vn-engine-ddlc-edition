@@ -212,10 +212,14 @@ def convert_bg(rpa, name, out):
     if not rpa.has(f"images/bg/{name}"):
         return False
     im = load_png(rpa, f"images/bg/{name}").convert("RGB")
-    crop_w = round(im.height * SCREEN_W / SCREEN_H)
-    left = (im.width - crop_w) // 2
-    im = im.crop((left, 0, left + crop_w, im.height))
-    im = im.resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
+    # Масштаб «заполнить кадр»: 16:9 обрезается по бокам, а фон 4:3
+    # (блокнот стихов — 800x720) заполняет экран без чёрных полей.
+    k = max(SCREEN_W / im.width, SCREEN_H / im.height)
+    im = im.resize((max(SCREEN_W, int(im.width * k + 0.5)),
+                    max(SCREEN_H, int(im.height * k + 0.5))), Image.LANCZOS)
+    left = (im.width - SCREEN_W) // 2
+    top = (im.height - SCREEN_H) // 2
+    im = im.crop((left, top, left + SCREEN_W, top + SCREEN_H))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     im.save(out)
     return True
