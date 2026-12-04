@@ -286,7 +286,7 @@ static void gal_update(u_int pressed)
 {
     if (pressed & PAD_LEFT)  gal_step(-1);
     if (pressed & PAD_RIGHT) gal_step(1);
-    if (pressed & (PAD_TRIANGLE | PAD_SELECT)) {
+    if (pressed & (PAD_CANCEL | PAD_SELECT)) {
         gal_on = 0;
         bg_img.loaded = 0;       /* картинку галереи с экрана убираем */
         scene_frames = 0;        /* и анимацию тоже */
@@ -315,8 +315,8 @@ static void menu_update(u_int pressed)
 
     if (pressed & PAD_UP)   menu_pick = (menu_pick + n - 1) % n;
     if (pressed & PAD_DOWN) menu_pick = (menu_pick + 1) % n;
-    if (pressed & PAD_CROSS) menu_confirm();
-    if (pressed & (PAD_TRIANGLE | PAD_SELECT)) menu_on = 0;
+    if (pressed & PAD_CONFIRM) menu_confirm();
+    if (pressed & (PAD_CANCEL | PAD_SELECT)) menu_on = 0;
 }
 
 static void menu_draw(void)
@@ -948,7 +948,7 @@ static void fm_update(u_int pressed)
     if (fm_mode == 1) {
         if (pressed & (PAD_LEFT | PAD_RIGHT))
             fm_yes = !fm_yes;
-        if (pressed & (PAD_CROSS | PAD_CIRCLE)) {
+        if (pressed & PAD_CONFIRM) {
             if (fm_yes) {
                 flags[FM_FLAG_BASE + fm_sel] = 1;
                 sprintf(fm_msg, "%s deleted.", fm_name[fm_sel]);
@@ -956,7 +956,7 @@ static void fm_update(u_int pressed)
             }
             fm_mode = 0;
         }
-        if (pressed & (PAD_TRIANGLE | PAD_SELECT))
+        if (pressed & (PAD_CANCEL | PAD_SELECT))
             fm_mode = 0;
         return;
     }
@@ -966,7 +966,7 @@ static void fm_update(u_int pressed)
     if (pressed & PAD_DOWN)
         fm_sel = (fm_sel + 1) % FM_FILES;
 
-    if (pressed & (PAD_CROSS | PAD_CIRCLE)) {
+    if (pressed & PAD_CONFIRM) {
         if (flags[FM_FLAG_BASE + fm_sel]) {
             sprintf(fm_msg, "File already deleted.");
             fm_msg_t = playtime;
@@ -975,7 +975,7 @@ static void fm_update(u_int pressed)
             fm_yes = 0;               /* по умолчанию «нет» */
         }
     }
-    if (pressed & (PAD_TRIANGLE | PAD_SELECT | PAD_START))
+    if (pressed & (PAD_CANCEL | PAD_SELECT | PAD_START))
         fm_on = 0;
 }
 
@@ -1011,7 +1011,7 @@ static void fm_draw(void)
                   Z_TEXT, 245, 245, 245);
         {
             const char *h1 = "LEFT/RIGHT - CHOOSE";
-            const char *h2 = "X - CONFIRM   TRIANGLE - CANCEL";
+            const char *h2 = "A - CONFIRM   B - CANCEL";
             font_draw(h1, -1, (SCR_W - font_strwidth(h1)) / 2, 184,
                       Z_TEXT, 185, 185, 205);
             font_draw(h2, -1, (SCR_W - font_strwidth(h2)) / 2, 202,
@@ -1039,7 +1039,7 @@ static void fm_draw(void)
     if (fm_msg[0] && playtime - fm_msg_t < 120)
         font_draw(fm_msg, -1, 24, 172, Z_TEXT, 255, 220, 160);
 
-    font_draw("X - DELETE   TRIANGLE - CLOSE", -1,
+    font_draw("A - DELETE   B - CLOSE", -1,
               (SCR_W - font_strwidth("X - DELETE   TRIANGLE - CLOSE")) / 2,
               206, Z_TEXT, 185, 185, 205);
 }
@@ -1150,7 +1150,7 @@ void vm_update(void)
     playtime++;
     fx_tick();
     u_int pressed = pad_pressed();
-    int   confirm = pressed & (PAD_CROSS | PAD_CIRCLE | PAD_START);
+    int   confirm = pressed & (PAD_CONFIRM | PAD_START);
 
     if (save_msg_left > 0) save_msg_left--;
 

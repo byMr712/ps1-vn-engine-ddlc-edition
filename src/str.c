@@ -385,7 +385,7 @@ static int wait_frame(int skippable)
         }
 
         if (skippable && ((spin & (STR_PAD_EVERY - 1)) == 0) &&
-            (pad_pressed() & (PAD_CROSS | PAD_START)))
+            (pad_pressed() & (PAD_CONFIRM | PAD_START)))
             return -2;
 
         /* Give the exception handler a chance to service CD/MDEC IRQs. */
@@ -485,7 +485,7 @@ int str_play(const char *path, int nframes, int ticks, int skippable)
         if (r < 0)
             break;
 
-        if (skippable && (pad_pressed() & (PAD_CROSS | PAD_START))) {
+        if (skippable && (pad_pressed() & (PAD_CONFIRM | PAD_START))) {
             skipped = 1;
             break;
         }

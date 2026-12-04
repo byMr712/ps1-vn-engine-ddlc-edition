@@ -121,12 +121,12 @@ void settings_update(u_int pressed)
     if (pressed & PAD_LEFT)  settings_adjust(-1);
     if (pressed & PAD_RIGHT) settings_adjust(+1);
 
-    if (pressed & (PAD_TRIANGLE | PAD_START)) {
+    if (pressed & (PAD_CANCEL | PAD_START)) {
         settings_store();
         on = 0;
         return;
     }
-    if ((pressed & (PAD_CROSS | PAD_CIRCLE)) && pick == SET_BACK) {
+    if ((pressed & PAD_CONFIRM) && pick == SET_BACK) {
         settings_store();
         on = 0;
     }
@@ -170,5 +170,5 @@ void settings_draw(void)
         y += 26;
     }
 
-    font_draw("LEFT/RIGHT - CHANGE", -1, 44, 184, 0, 200, 200, 200);
+    font_draw("LEFT/RIGHT - CHANGE   B - BACK", -1, 34, 184, 0, 200, 200, 200);
 }

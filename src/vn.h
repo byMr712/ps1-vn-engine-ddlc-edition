@@ -37,6 +37,11 @@
 #define LOG(...)   printf(__VA_ARGS__)
 #endif
 
+/* Раскладка Xbox: A — подтвердить, B — отмена/назад.
+   В pcsx_rearmed RetroPad A приходит как Circle, B — как Cross. */
+#define PAD_CONFIRM PAD_CIRCLE
+#define PAD_CANCEL  PAD_CROSS
+
 #define CHAR_SLOTS  4
 #define SCENE_FRAMES 4
 /* Флагов 256 — это потолок формата: номер флага занимает один байт в
