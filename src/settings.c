@@ -28,6 +28,7 @@ typedef struct {
 static VN_SETTINGS cfg;
 static int on;
 static int pick;
+static void settings_store(void);
 
 static const char *row_name[SET_ROWS] = {
     "TEXT SPEED", "MUSIC", "SOUND", "BACK"
