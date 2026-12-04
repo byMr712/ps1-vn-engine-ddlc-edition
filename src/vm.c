@@ -938,44 +938,113 @@ static const char *fm_name[FM_FILES] = {
     "sayori.chr", "natsuki.chr", "yuri.chr", "monika.chr"
 };
 
+static int fm_mode;      /* 0 — список, 1 — подтверждение */
+static int fm_yes;       /* выбран ответ в подтверждении */
+static u_int fm_msg_t;   /* когда показано последнее сообщение */
+static char fm_msg[32];
+
 static void fm_update(u_int pressed)
 {
+    if (fm_mode == 1) {
+        if (pressed & (PAD_LEFT | PAD_RIGHT))
+            fm_yes = !fm_yes;
+        if (pressed & (PAD_CROSS | PAD_CIRCLE)) {
+            if (fm_yes) {
+                flags[FM_FLAG_BASE + fm_sel] = 1;
+                sprintf(fm_msg, "%s deleted.", fm_name[fm_sel]);
+                fm_msg_t = playtime;
+            }
+            fm_mode = 0;
+        }
+        if (pressed & (PAD_TRIANGLE | PAD_SELECT))
+            fm_mode = 0;
+        return;
+    }
+
     if (pressed & PAD_UP)
         fm_sel = (fm_sel + FM_FILES - 1) % FM_FILES;
     if (pressed & PAD_DOWN)
         fm_sel = (fm_sel + 1) % FM_FILES;
-    if (pressed & (PAD_CROSS | PAD_CIRCLE))
-        flags[FM_FLAG_BASE + fm_sel] = 1;
+
+    if (pressed & (PAD_CROSS | PAD_CIRCLE)) {
+        if (flags[FM_FLAG_BASE + fm_sel]) {
+            sprintf(fm_msg, "File already deleted.");
+            fm_msg_t = playtime;
+        } else {
+            fm_mode = 1;
+            fm_yes = 0;               /* по умолчанию «нет» */
+        }
+    }
     if (pressed & (PAD_TRIANGLE | PAD_SELECT | PAD_START))
         fm_on = 0;
 }
 
 static void fm_draw(void)
 {
-    int i, y = 60;
+    int i, y = 62;
 
-    box_draw(16, 34, 288, 150, 12, 10, 22, -1, Z_BOX + 2);
-    font_draw("CHARACTER FILES", -1, 28, 42, Z_TEXT, 255, 205, 225);
+    /* своё окно: тёмный фон и заголовок */
+    box_draw(0, 0, SCR_W, SCR_H, 18, 14, 24, -1, Z_BG);
+    box_draw(0, 0, SCR_W, 26, 62, 32, 54, -1, Z_BG - 1);
+    font_draw("CHARACTER FILES", -1,
+              (SCR_W - font_strwidth("CHARACTER FILES")) / 2, 6,
+              Z_TEXT, 255, 205, 225);
+
+    if (fm_mode == 1) {
+        char line[64];
+        box_draw(24, 70, 272, 100, 40, 30, 52, -1, Z_BG - 1);
+        font_draw("DELETE FILE", -1,
+                  (SCR_W - font_strwidth("DELETE FILE")) / 2, 82,
+                  Z_TEXT, 255, 205, 225);
+        sprintf(line, "Delete %s?", fm_name[fm_sel]);
+        font_draw(line, -1, (SCR_W - font_strwidth(line)) / 2, 108,
+                  Z_TEXT, 245, 245, 245);
+
+        /* кнопки NO / YES */
+        box_draw(60, 134, 70, 24, fm_yes ? 40 : 200,
+                 fm_yes ? 30 : 70, fm_yes ? 50 : 110, -1, Z_BOX);
+        box_draw(190, 134, 70, 24, fm_yes ? 200 : 40,
+                 fm_yes ? 70 : 30, fm_yes ? 110 : 50, -1, Z_BOX);
+        font_draw("NO", -1, 60 + (70 - font_strwidth("NO")) / 2, 140,
+                  Z_TEXT, 245, 245, 245);
+        font_draw("YES", -1, 190 + (70 - font_strwidth("YES")) / 2, 140,
+                  Z_TEXT, 245, 245, 245);
+        {
+            const char *h1 = "LEFT/RIGHT - CHOOSE";
+            const char *h2 = "X - CONFIRM   TRIANGLE - CANCEL";
+            font_draw(h1, -1, (SCR_W - font_strwidth(h1)) / 2, 184,
+                      Z_TEXT, 185, 185, 205);
+            font_draw(h2, -1, (SCR_W - font_strwidth(h2)) / 2, 202,
+                      Z_TEXT, 185, 185, 205);
+        }
+        return;
+    }
 
     for (i = 0; i < FM_FILES; i++) {
         int del = flags[FM_FLAG_BASE + i] != 0;
         if (i == fm_sel) {
-            box_draw(32, y - 3, 256, 22, 60, 40, 72, -1, Z_BOX + 2);
-            font_draw(">", -1, 22, y, Z_TEXT, 255, 220, 120);
+            box_draw(18, y - 4, 284, 24, 70, 40, 80, -1, Z_BOX);
+            font_draw(">", -1, 24, y, Z_TEXT, 255, 220, 120);
         }
         font_draw(fm_name[i], -1, 40, y, Z_TEXT,
                   del ? 120 : 245, del ? 120 : 245, del ? 120 : 245);
         {
             const char *st = del ? "DELETED" : "OK";
-            font_draw(st, -1, 268 - font_strwidth(st), y, Z_TEXT,
+            font_draw(st, -1, 294 - font_strwidth(st), y, Z_TEXT,
                       del ? 255 : 150, del ? 120 : 255, del ? 120 : 150);
         }
-        y += 24;
+        y += 26;
     }
-    font_draw("X - DELETE   TRIANGLE - CLOSE", -1, 26, 164, Z_TEXT,
-              185, 185, 205);
+
+    if (fm_msg[0] && playtime - fm_msg_t < 120)
+        font_draw(fm_msg, -1, 24, 172, Z_TEXT, 255, 220, 160);
+
+    font_draw("X - DELETE   TRIANGLE - CLOSE", -1,
+              (SCR_W - font_strwidth("X - DELETE   TRIANGLE - CLOSE")) / 2,
+              206, Z_TEXT, 185, 185, 205);
 }
 
+/* ---------------- мини-игра стихов ---------------- */
 /* ---------------- мини-игра стихов ---------------- */
 
 #define POEM_SLOTS 10
@@ -1340,6 +1409,11 @@ static void note_draw(void)
 void vm_render(void)
 {
     int i;
+
+    if (fm_on) {
+        fm_draw();
+        return;
+    }
 
     /* Сплэш-экран: чёрный фон, текст по центру, плавное появление/уход.
        Рисуем отдельно от сцены — ни фона, ни персонажей тут нет. */
