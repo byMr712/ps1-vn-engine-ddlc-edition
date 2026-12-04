@@ -140,3 +140,16 @@ cmake --build build
 - `tools/unpak.py data/ART.PAK` показывает содержимое общего файла картинок.
 - `tools/probe_str.py` разбирает файл видео по секторам.
 - `tools/verify_seq.py`, `tools/verify_vab.py` проверяют музыку и банк.
+
+## Проверка без окна эмулятора
+
+`tools/lrrun.py` запускает готовый образ через libretro-ядро напрямую, без
+фронтенда и окна: сам поднимает ядро, кормит кнопки по расписанию и сохраняет
+кадры в PNG. Нужен `pcsx_rearmed_libretro.dll` и Python 3 с Pillow:
+
+```bash
+python3 tools/lrrun.py pcsx_rearmed_libretro.dll build/vn.cue out/
+```
+
+Полезно на машинах без графической сессии и для проверки, что образ вообще
+доходит до титульного экрана.

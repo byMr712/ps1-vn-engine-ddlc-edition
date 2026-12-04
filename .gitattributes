@@ -1,0 +1,18 @@
+* text=auto
+*.c text eol=lf
+*.h text eol=lf
+*.py text eol=lf
+*.vns text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.wav binary
+*.mid binary
+*.TIM binary
+*.BIN binary
+*.bin binary
+*.cue binary
+*.str binary
