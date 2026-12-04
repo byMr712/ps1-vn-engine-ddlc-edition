@@ -458,8 +458,12 @@ class Converter:
     def transition(self, name):
         """Переход Ren'Py -> эффект движка."""
         n = name.split("(")[0].strip().lower()
-        if n in ("vpunch", "hpunch"):
+        if "punch" in n:
             self.line("shake 0.3s")
+        elif "glitch" in n:
+            # Глитч-переходы оригинала: тряска + короткая вспышка.
+            self.line("shake 0.25s")
+            self.line("flash 6")
         elif n.startswith("flash"):
             self.line("flash 8")
         elif n.startswith("dissolve") or n.startswith("wipe") or n == "fade":
