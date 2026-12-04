@@ -666,6 +666,7 @@ menu ""
 endmenu
 
 @newgame
+if 43 1 goto ch0_kill
 goto {start}
 
 @quit

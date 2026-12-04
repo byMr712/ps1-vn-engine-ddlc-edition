@@ -928,6 +928,54 @@ static void fx_tick(void)
     }
 }
 
+/* ---------------- файловый менеджер (L1+R1) ---------------- */
+
+#define FM_FILES 4
+#define FM_FLAG_BASE 40
+
+static int fm_on, fm_sel;
+static const char *fm_name[FM_FILES] = {
+    "sayori.chr", "natsuki.chr", "yuri.chr", "monika.chr"
+};
+
+static void fm_update(u_int pressed)
+{
+    if (pressed & PAD_UP)
+        fm_sel = (fm_sel + FM_FILES - 1) % FM_FILES;
+    if (pressed & PAD_DOWN)
+        fm_sel = (fm_sel + 1) % FM_FILES;
+    if (pressed & (PAD_CROSS | PAD_CIRCLE))
+        flags[FM_FLAG_BASE + fm_sel] = 1;
+    if (pressed & (PAD_TRIANGLE | PAD_SELECT | PAD_START))
+        fm_on = 0;
+}
+
+static void fm_draw(void)
+{
+    int i, y = 60;
+
+    box_draw(16, 34, 288, 150, 12, 10, 22, -1, Z_BOX + 2);
+    font_draw("CHARACTER FILES", -1, 28, 42, Z_TEXT, 255, 205, 225);
+
+    for (i = 0; i < FM_FILES; i++) {
+        int del = flags[FM_FLAG_BASE + i] != 0;
+        if (i == fm_sel) {
+            box_draw(32, y - 3, 256, 22, 60, 40, 72, -1, Z_BOX + 2);
+            font_draw(">", -1, 22, y, Z_TEXT, 255, 220, 120);
+        }
+        font_draw(fm_name[i], -1, 40, y, Z_TEXT,
+                  del ? 120 : 245, del ? 120 : 245, del ? 120 : 245);
+        {
+            const char *st = del ? "DELETED" : "OK";
+            font_draw(st, -1, 268 - font_strwidth(st), y, Z_TEXT,
+                      del ? 255 : 150, del ? 120 : 255, del ? 120 : 150);
+        }
+        y += 24;
+    }
+    font_draw("X - DELETE   TRIANGLE - CLOSE", -1, 26, 164, Z_TEXT,
+              185, 185, 205);
+}
+
 /* ---------------- мини-игра стихов ---------------- */
 
 #define POEM_SLOTS 10
@@ -1053,6 +1101,16 @@ void vm_update(void)
 
     if (menu_on) {
         menu_update(pressed);
+        return;
+    }
+
+    /* L1+R1 — файловый менеджер персонажей. */
+    if ((pressed & (PAD_L1 | PAD_R1)) == (PAD_L1 | PAD_R1)) {
+        fm_on = !fm_on;
+        return;
+    }
+    if (fm_on) {
+        fm_update(pressed);
         return;
     }
 
@@ -1425,6 +1483,8 @@ void vm_render(void)
     fx_draw();
 
     if (gal_on) gal_draw();
+
+    if (fm_on) fm_draw();
 
     fade_draw(fade_level);
     if (menu_on) menu_draw();
