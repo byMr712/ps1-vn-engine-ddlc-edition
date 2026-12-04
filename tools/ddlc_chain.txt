@@ -1,13 +1,15 @@
-# порядок прохождения DDLC (английский текст)
 ch0_main
 poem
 ch1_main
+share1
 ch1_end
 poem
 ch2_main
+share2
 ch2_end
 poem
 ch3_main
+share3
 ch3_end
 poem
 ch4_main

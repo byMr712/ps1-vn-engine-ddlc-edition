@@ -183,6 +183,56 @@ def emit_poem(conv, words, label, successor):
     conv.line("goto " + successor if successor else "end")
 
 
+def emit_share(conv, chapter, label, successor):
+    """Показ стиха: выбор девушки и сцена по уровню симпатии.
+
+    Уровни уже посчитаны мини-игрой: флаги 36/37/38 (0 плохо, 1 средне,
+    2 хорошо). Сцены берутся из poemresponses.rpy и встраиваются на месте,
+    поэтому их return не завершает игру.
+    """
+    def scene(name):
+        where = conv.labels.get(name)
+        if not where:
+            return False
+        path, start, ind = where
+        conv.call_depth += 1
+        conv.convert(conv.files[path], start, ind)
+        conv.call_depth -= 1
+        return True
+
+    conv.line(f'chapter "Poem share {chapter}"')
+    conv.line("@" + label)
+    if conv.bg("club_day"):
+        conv.line("bg club_day")
+        conv.line("fade in 0.4s")
+    conv.line("name")
+    conv.line(" Who should I show my poem to?")
+    conv.line("choice")
+    for girl, title in (("s", "Sayori"), ("n", "Natsuki"),
+                        ("y", "Yuri"), ("m", "Monika")):
+        conv.line(f'  "{title}" -> {label}_{girl}')
+    conv.line("endchoice")
+
+    for girl, flag in (("s", 36), ("n", 37), ("y", 38)):
+        conv.line(f"@{label}_{girl}")
+        conv.line(f"if {flag} 0 goto {label}_{girl}_bad")
+        conv.line(f"if {flag} 2 goto {label}_{girl}_good")
+        conv.line(f"goto {label}_{girl}_med")
+        for key, scene_name in (("bad", "bad"), ("med", "med"), ("good", "good")):
+            conv.line(f"@{label}_{girl}_{key}")
+            scene(f"ch{chapter}_{girl}_{scene_name}")
+            scene(f"ch{chapter}_{girl}_end")
+            conv.line(f"goto {label}_after")
+
+    conv.line(f"@{label}_m")
+    if not scene(f"ch{chapter}_m_start"):
+        scene(f"ch{chapter}_m_end")
+    scene(f"ch{chapter}_m_end")
+    conv.line(f"goto {label}_after")
+    conv.line(f"@{label}_after")
+    conv.line("goto " + successor if successor else "end")
+
+
 def build_ui_art(rpa, out_project):
     """Окно диалога и плашка имени под раскладку движка (272x68, 96x22)."""
     ui_dir = os.path.join(out_project, "ui")
@@ -265,6 +315,7 @@ class Converter:
         self.chain = []
         self.chain_set = set()
         self.successors = {}
+        self.emitted_labels = set()
         self.label_id = 0
         self.call_depth = 0
         self.stats = {"menu": 0, "if": 0, "call": 0, "skipped": set()}
@@ -478,6 +529,7 @@ class Converter:
                 self.cur_label = name
                 if not self.call_depth:
                     self.line("@" + name)
+                    self.emitted_labels.add(name)
                     if name in self.chain_set:
                         self.line(f'chapter "{name}"')
                 continue
@@ -745,7 +797,7 @@ def main():
                 conv.labels[m.group(2)] = (path, n + 1, len(m.group(1)) + 4)
 
     VIRTUAL = {"endgame"}
-    virtual = [c for c in chain if c.startswith("poem")]
+    virtual = [c for c in chain if c.startswith(("poem", "share"))]
     missing = [c for c in chain if c not in conv.labels and c not in VIRTUAL
                and c not in virtual]
     if missing:
@@ -764,12 +816,45 @@ def main():
         path = conv.labels[label][0]
         if path not in order:
             order.append(path)
+    # Общие концовки сцен стихов возвращаются в меню показа.
+    for lab in conv.labels:
+        m = re.match(r'ch([123])_', lab)
+        if m and lab.endswith("_shared"):
+            conv.successors[lab] = f"share{m.group(1)}_after"
+
+    # Сценарий ссылается на метки из всех файлов глав: собираем их целиком,
+    # иначе jump на метку из poemresponses/exclusives не найдёт адреса.
+    for path in conv.files:
+        if path not in order:
+            order.append(path)
+
     for path in order:
         conv.cur_label = ""
         conv.convert(conv.files[path], 0, 0)
 
+    # Вложенные метки (внутри невыбранных веток if) не попали в поток —
+    # выпускаем их отдельными блоками, чтобы jump всегда находил адрес.
+    for _ in range(3):
+        missing = [n for n in conv.labels if n not in conv.emitted_labels]
+        if not missing:
+            break
+        for name in missing:
+            path, start, ind = conv.labels[name]
+            conv.cur_label = name
+            conv.line("@" + name)
+            conv.emitted_labels.add(name)
+            conv.convert(conv.files[path], start, ind)
+
     poem_words = load_poem_words(game_dir)
     for n, label in enumerate(chain):
+        if label.startswith("share"):
+            succ = chain[n + 1] if n + 1 < len(chain) else ""
+            try:
+                ch = int(label[5:])
+            except ValueError:
+                ch = 1
+            emit_share(conv, ch, label, succ)
+            continue
         if label.startswith("poem"):
             succ = chain[n + 1] if n + 1 < len(chain) else ""
             emit_poem(conv, poem_words, label, succ)
