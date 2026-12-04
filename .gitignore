@@ -33,3 +33,6 @@ music/ddlc_*.mid
 # слова мини-игры DDLC (не для публикации)
 poemwords.txt
 ui/
+
+# звуки интерфейса DDLC (локально)
+instruments/ui_*.wav

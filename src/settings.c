@@ -122,6 +122,7 @@ void settings_update(u_int pressed)
     if (pressed & PAD_RIGHT) settings_adjust(+1);
 
     if (pressed & (PAD_CANCEL | PAD_START)) {
+        ui_se(0);
         settings_store();
         on = 0;
         return;

@@ -35,6 +35,9 @@ int cfg_text_r = 255, cfg_text_g = 255, cfg_text_b = 255;
 int cfg_text_shadow;                     /* 1 — тень под репликами и именем */
 
 /* ---- экран выборов ---- */
+int cfg_sfx_select = -1;   /* индекс сэмпла «выбор» в BANK.VAB */
+int cfg_sfx_hover = -1;    /* индекс сэмпла «наведение» */
+
 int cfg_chbox_r = 0, cfg_chbox_g = 0, cfg_chbox_b = 40;
 int cfg_chsel_r = 255, cfg_chsel_g = 230, cfg_chsel_b = 90;
 int cfg_choff_r = 140, cfg_choff_g = 140, cfg_choff_b = 140;
@@ -74,6 +77,8 @@ static const CFG_INT cfg_ints[] = {
     { "menu_shadow",  &cfg_menu_shadow },
     { "box_alpha",    &cfg_box_abr     },
     { "text_shadow",  &cfg_text_shadow },
+    { "sfx_select",   &cfg_sfx_select  },
+    { "sfx_hover",    &cfg_sfx_hover   },
     { 0, 0 }
 };
 

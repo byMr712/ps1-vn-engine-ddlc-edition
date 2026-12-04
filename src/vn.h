@@ -185,10 +185,13 @@ extern int cfg_name_r, cfg_name_g, cfg_name_b;
 extern int cfg_text_r, cfg_text_g, cfg_text_b;
 extern int cfg_text_shadow;
 
+extern int cfg_sfx_select, cfg_sfx_hover;
+
 extern int cfg_chbox_r, cfg_chbox_g, cfg_chbox_b;
 extern int cfg_chsel_r, cfg_chsel_g, cfg_chsel_b;
 extern int cfg_choff_r, cfg_choff_g, cfg_choff_b;
 void      gamecfg_load(void);
+void      ui_se(int select);
 
 
 /* Причина последнего отказа карты */

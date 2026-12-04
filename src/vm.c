@@ -313,9 +313,9 @@ static void menu_update(u_int pressed)
     int n = card_slot_count();
     if (n > 4) n = 4;
 
-    if (pressed & PAD_UP)   menu_pick = (menu_pick + n - 1) % n;
-    if (pressed & PAD_DOWN) menu_pick = (menu_pick + 1) % n;
-    if (pressed & PAD_CONFIRM) menu_confirm();
+    if (pressed & PAD_UP)   { menu_pick = (menu_pick + n - 1) % n; ui_se(0); }
+    if (pressed & PAD_DOWN) { menu_pick = (menu_pick + 1) % n; ui_se(0); }
+    if (pressed & PAD_CONFIRM) { ui_se(1); menu_confirm(); }
     if (pressed & (PAD_CANCEL | PAD_SELECT)) menu_on = 0;
 }
 
@@ -928,6 +928,14 @@ static void fx_tick(void)
     }
 }
 
+/* Звук интерфейса: 1 — выбор, 0 — наведение. */
+void ui_se(int select)
+{
+    int idx = select ? cfg_sfx_select : cfg_sfx_hover;
+    if (idx >= 0)
+        seq_play_se(idx, settings_sfx_vol());
+}
+
 /* ---------------- файловый менеджер (L1+R1) ---------------- */
 
 #define FM_FILES 4
@@ -946,9 +954,12 @@ static char fm_msg[32];
 static void fm_update(u_int pressed)
 {
     if (fm_mode == 1) {
-        if (pressed & (PAD_LEFT | PAD_RIGHT))
+        if (pressed & (PAD_LEFT | PAD_RIGHT)) {
             fm_yes = !fm_yes;
+            ui_se(0);
+        }
         if (pressed & PAD_CONFIRM) {
+            ui_se(1);
             if (fm_yes) {
                 flags[FM_FLAG_BASE + fm_sel] = 1;
                 sprintf(fm_msg, "%s deleted.", fm_name[fm_sel]);
@@ -961,12 +972,17 @@ static void fm_update(u_int pressed)
         return;
     }
 
-    if (pressed & PAD_UP)
+    if (pressed & PAD_UP) {
         fm_sel = (fm_sel + FM_FILES - 1) % FM_FILES;
-    if (pressed & PAD_DOWN)
+        ui_se(0);
+    }
+    if (pressed & PAD_DOWN) {
         fm_sel = (fm_sel + 1) % FM_FILES;
+        ui_se(0);
+    }
 
     if (pressed & PAD_CONFIRM) {
+        ui_se(1);
         if (flags[FM_FLAG_BASE + fm_sel]) {
             sprintf(fm_msg, "File already deleted.");
             fm_msg_t = playtime;
@@ -1231,9 +1247,9 @@ void vm_update(void)
         break;
 
     case S_CHOICE:
-        if (pressed & PAD_UP)   ch_sel = (ch_sel + ch_count - 1) % ch_count;
-        if (pressed & PAD_DOWN) ch_sel = (ch_sel + 1) % ch_count;
-        if (confirm) { state = S_RUN; vm_goto(ch_target[ch_sel]); }
+        if (pressed & PAD_UP)   { ch_sel = (ch_sel + ch_count - 1) % ch_count; ui_se(0); }
+        if (pressed & PAD_DOWN) { ch_sel = (ch_sel + 1) % ch_count; ui_se(0); }
+        if (confirm) { ui_se(1); state = S_RUN; vm_goto(ch_target[ch_sel]); }
         break;
 
     case S_SPLASH:

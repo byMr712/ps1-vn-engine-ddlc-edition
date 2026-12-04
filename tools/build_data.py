@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from psxtim import png_to_tim, raw_indexed_to_tim   # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SFX_INDEX = {}
 OUT = os.path.join(ROOT, "data")
 
 # Раскладка каталогов на диске. Имена короткие и заглавные: ISO9660 первого
@@ -633,11 +634,8 @@ def build_bank():
     import subprocess
     out = out_path(DIR_BGM, "BANK.VAB")
     cmd = [sys.executable, os.path.join(ROOT, "tools", "mkvab.py"), out]
-    wavs = os.path.join(ROOT, "instruments")
-    if os.path.isdir(wavs):
-        for f in sorted(os.listdir(wavs)):
-            if f.lower().endswith(".wav"):
-                cmd += ["--wav", os.path.join(wavs, f)]
+    # mkvab сам читает instruments.txt и подхватывает instruments/<имя>.wav,
+    # поэтому список файлов передавать не нужно.
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise SystemExit(f"mkvab упал:\n{r.stderr}")
@@ -654,6 +652,8 @@ def build_bank():
                 k, _, v = part.partition("=")
                 if v.isdigit():
                     sfx[k.strip()] = int(v)
+    global SFX_INDEX
+    SFX_INDEX = sfx
     if sfx:
         print(f"  звуков по именам: "
               + ", ".join(f"{k}={v}" for k, v in sfx.items()))
@@ -1618,6 +1618,10 @@ def write_game_cfg(info):
         f"choice_sel_color {info['choice_sel_color']}",
         f"choice_off_color {info['choice_off_color']}",
     ]
+    if SFX_INDEX.get("select") is not None:
+        lines.append(f"sfx_select {SFX_INDEX['select']}")
+    if SFX_INDEX.get("hover") is not None:
+        lines.append(f"sfx_hover {SFX_INDEX['hover']}")
     with open(os.path.join(OUT, "SYS", "GAME.CFG"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
