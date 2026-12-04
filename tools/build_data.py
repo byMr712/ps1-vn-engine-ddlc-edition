@@ -1482,7 +1482,12 @@ def read_game_info():
                 menu_align="center", menu_x="0", menu_y="124", menu_step="26",
                 menu_box="1", menu_shadow="0",
                 menu_mark="255 220 120", menu_sel="255 235 120",
-                menu_col="150 150 150")
+                menu_col="150 150 150",
+                box_color="24 24 30", box_alpha="0",
+                name_box_color="60 60 70", name_color="255 180 210",
+                text_color="255 255 255", text_shadow="0",
+                choice_box_color="0 0 40", choice_sel_color="255 230 90",
+                choice_off_color="140 140 140")
     path = os.path.join(ROOT, "game.txt")
     if not os.path.exists(path):
         return info
@@ -1531,6 +1536,15 @@ def write_game_cfg(info):
         f"menu_mark {info['menu_mark']}",
         f"menu_sel {info['menu_sel']}",
         f"menu_col {info['menu_col']}",
+        f"box_color {info['box_color']}",
+        f"box_alpha {info['box_alpha']}",
+        f"name_box_color {info['name_box_color']}",
+        f"name_color {info['name_color']}",
+        f"text_color {info['text_color']}",
+        f"text_shadow {info['text_shadow']}",
+        f"choice_box_color {info['choice_box_color']}",
+        f"choice_sel_color {info['choice_sel_color']}",
+        f"choice_off_color {info['choice_off_color']}",
     ]
     with open(os.path.join(OUT, "SYS", "GAME.CFG"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

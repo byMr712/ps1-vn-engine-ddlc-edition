@@ -1215,22 +1215,27 @@ void vm_render(void)
     if (state == S_CHOICE) {
         int y = 70;
         for (i = 0; i < ch_count; i++) {
-            box_draw(40, y - 4, 240, 24, 0, 0, 40, 0, Z_BOX);
+            box_draw(40, y - 4, 240, 24,
+                     cfg_chbox_r, cfg_chbox_g, cfg_chbox_b, 0, Z_BOX);
             if (i == ch_sel)
                 font_draw(">", -1, 26, y, Z_TEXT, 255, 200, 80);
+            if (cfg_text_shadow)
+                font_draw(ch_str[i], -1, 51, y + 1, Z_TEXT, 30, 10, 20);
             font_draw(ch_str[i], -1, 50, y, Z_TEXT,
-                      (i == ch_sel) ? 255 : 140,
-                      (i == ch_sel) ? 230 : 140,
-                      (i == ch_sel) ?  90 : 140);
+                      (i == ch_sel) ? cfg_chsel_r : cfg_choff_r,
+                      (i == ch_sel) ? cfg_chsel_g : cfg_choff_g,
+                      (i == ch_sel) ? cfg_chsel_b : cfg_choff_b);
             y += 30;
         }
     } else if (box_visible && cur_text) {
         /* Окно рисуем двумя проходами: каждый смешивает 50/50, поэтому фон
-           остаётся на четверть вместо половины. Так текст читается на любой
-           картинке, и при этом не нужна тень под буквами — с мягким
-           шрифтом она давала грязный ореол, а не подсветку контура. */
-        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H, 24, 24, 30, 0, Z_BOX);
-        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H, 24, 24, 30, 0, Z_BOX);
+           остаётся на четверть вместо половины. Игра может задать другой
+           режим и цвет в game.txt (box_alpha, box_color). */
+        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H,
+                 cfg_box_r, cfg_box_g, cfg_box_b, cfg_box_abr, Z_BOX);
+        if (cfg_box_abr >= 0)   /* два прохода поверх дают 75% плотности */
+            box_draw(BOX_X, BOX_Y, BOX_W, BOX_H,
+                     cfg_box_r, cfg_box_g, cfg_box_b, cfg_box_abr, Z_BOX);
 
         if (cur_name) {
             /* Ширина плашки по самому имени: раньше было зашито 110 px,
@@ -1238,12 +1243,21 @@ void vm_render(void)
             int nw = font_strwidth(cur_name) + 24;
             if (nw < 60) nw = 60;
             if (nw > BOX_W - 8) nw = BOX_W - 8;
-            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24, 60, 60, 70, 0, Z_BOX);
-            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24, 60, 60, 70, 0, Z_BOX);
-            font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT, 255, 180, 210);
+            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
+                     cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
+            if (cfg_box_abr >= 0)
+                box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
+                         cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
+            if (cfg_text_shadow)
+                font_draw(cur_name, -1, NAME_X + 1, NAME_Y + 1, Z_TEXT, 30, 10, 20);
+            font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT,
+                      cfg_name_r, cfg_name_g, cfg_name_b);
         }
 
-        font_draw(cur_text, text_shown, TXT_X, TXT_Y, Z_TEXT, 255, 255, 255);
+        if (cfg_text_shadow)
+            font_draw(cur_text, text_shown, TXT_X + 1, TXT_Y + 1, Z_TEXT, 30, 10, 20);
+        font_draw(cur_text, text_shown, TXT_X, TXT_Y, Z_TEXT,
+                  cfg_text_r, cfg_text_g, cfg_text_b);
 
         /* Маркер «жду нажатия»: значок кнопки вместо квадрата.
            Сдвиг на 5 вместо 4 — смена каждые 32 кадра, ~0.9 Гц: спокойное

@@ -159,6 +159,17 @@ extern int cfg_menu_box, cfg_menu_shadow;
 extern int cfg_mark_r, cfg_mark_g, cfg_mark_b;
 extern int cfg_sel_r, cfg_sel_g, cfg_sel_b;
 extern int cfg_col_r, cfg_col_g, cfg_col_b;
+
+extern int cfg_box_abr;
+extern int cfg_box_r, cfg_box_g, cfg_box_b;
+extern int cfg_namebox_r, cfg_namebox_g, cfg_namebox_b;
+extern int cfg_name_r, cfg_name_g, cfg_name_b;
+extern int cfg_text_r, cfg_text_g, cfg_text_b;
+extern int cfg_text_shadow;
+
+extern int cfg_chbox_r, cfg_chbox_g, cfg_chbox_b;
+extern int cfg_chsel_r, cfg_chsel_g, cfg_chsel_b;
+extern int cfg_choff_r, cfg_choff_g, cfg_choff_b;
 void      gamecfg_load(void);
 
 
