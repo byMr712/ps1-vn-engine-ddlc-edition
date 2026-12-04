@@ -1,2 +1,8 @@
 # имя   файл              tick_hz  loop
 theme   music/theme.mid   240      loop
+ddlc_main        music/ddlc_main.mid        240  loop
+ddlc_dreams      music/ddlc_dreams.mid      240  loop
+ddlc_sayori      music/ddlc_sayori.mid      240  loop
+ddlc_your_reality music/ddlc_your_reality.mid 240 loop
+ddlc_confession  music/ddlc_confession.mid  240  loop
+ddlc_natsuki     music/ddlc_everyone_natsuki.mid 240 loop

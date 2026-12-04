@@ -1,20 +1,27 @@
 # порядок прохождения DDLC (английский текст)
 ch0_main
+poem
 ch1_main
 ch1_end
+poem
 ch2_main
 ch2_end
+poem
 ch3_main
 ch3_end
+poem
 ch4_main
 ch5_main
 endgame
 ch10_main
 ch20_from_ch10
+poem
 ch21_main
 ch21_end
+poem
 ch22_main
 ch22_end
+poem
 ch23_main
 ch23_end
 ch30_main

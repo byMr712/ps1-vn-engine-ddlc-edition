@@ -31,5 +31,5 @@ name_color 255 255 255
 text_color 255 255 255
 text_shadow 0
 choice_box_color 255 168 210
-choice_sel_color 255 255 255
-choice_off_color 255 210 230
+choice_sel_color 20 10 15
+choice_off_color 20 10 15

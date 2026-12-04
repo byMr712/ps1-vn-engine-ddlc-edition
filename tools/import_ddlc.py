@@ -140,6 +140,58 @@ def parse_bgs(definitions):
     return bgs
 
 
+def load_poem_words(game_dir):
+    """Слова мини-игры стихов из scripts.rpa (poemwords.txt)."""
+    path = os.path.join(game_dir, "scripts.rpa")
+    if not os.path.exists(path):
+        return []
+    rpa = RPA(path)
+    if "poemwords.txt" not in rpa.index:
+        return []
+    text = rpa.read("poemwords.txt").decode("utf-8", "replace")
+    words = []
+    for line in text.split("\n"):
+        line = line.split("#")[0].strip()
+        if not line or "," not in line:
+            continue
+        w = line.split(",")[0].strip()
+        if w and w not in words:
+            words.append(w)
+    return words
+
+
+def emit_poem(conv, words, successor):
+    """Мини-игра стихов: 20 раундов по 4 слова, как выбор в движке.
+
+    Оригинал показывает 10 слов на странице и считает симпатии; здесь
+    слова выбираются через экран выборов, а счёт симпатий не ведётся —
+    ветки сюжета от него не зависят (см. docs/ddlc.md).
+    """
+    if not words:
+        conv.line("goto " + successor if successor else "end")
+        return
+    import random
+    conv.poem_count = getattr(conv, "poem_count", 0) + 1
+    conv.line(f'chapter "Poem {conv.poem_count}"')
+    conv.line("@poem")
+    if conv.bg("poem"):
+        conv.line("bg poem")
+        conv.line("fade in 0.4s")
+    conv.line("name")
+    conv.line(" Choose words for your poem.")
+    for r in range(20):
+        lab = f"poem_{r + 1}"
+        if r:
+            conv.line("@" + lab)
+        target = f"poem_{r + 2}" if r < 19 else successor
+        if not target:
+            target = ""
+        conv.line("choice")
+        for w in random.sample(words, min(4, len(words))):
+            conv.line(f'  "{w}" -> {target}' if target else f'  "{w}"')
+        conv.line("endchoice")
+
+
 def build_ui_art(rpa, out_project):
     """Окно диалога и плашка имени под раскладку движка (272x68, 96x22)."""
     ui_dir = os.path.join(out_project, "ui")
@@ -212,6 +264,7 @@ class Converter:
         self.slots = {}
         self.current = {}
         self.cur_label = ""
+        self.music_track = None
         self.entry = ""
         self.successor = ""
         self.chain = []
@@ -259,7 +312,15 @@ class Converter:
             return True
         if name in ("black", "white"):
             return convert_bg(self.rpa, name, path)
-        return convert_bg(self.rpa, self.bgs.get(name, name + ".png"), path)
+        file = self.bgs.get(name)
+        if not file:
+            for ext in (".png", ".jpg", ".JPG", ".jpeg"):
+                if self.rpa.has("images/bg/" + name + ext):
+                    file = name + ext
+                    break
+        if not file:
+            return False
+        return convert_bg(self.rpa, file, path)
 
     def slot(self, who):
         if who not in self.slots:
@@ -286,6 +347,33 @@ class Converter:
         clean = clean.replace("[player]", PLAYER_NAME)
         clean = clean.replace("%", "%%")
         self.line(" " + clean)
+
+    def music(self, name):
+        """Музыка Ren'Py -> один из треков, собранных в SEQ."""
+        n = name.strip().strip('"').lower()
+        if n.startswith("t8"):
+            self.set_music(None)          # Sayo-nara: без музыки
+        elif n.startswith(("t10", "m", "g1", "g2", "hb", "ghost", "monika")):
+            self.set_music("ddlc_your_reality")
+        elif n.startswith("t4"):
+            self.set_music("ddlc_natsuki")
+        elif n.startswith("t3"):
+            self.set_music("ddlc_dreams")
+        elif n.startswith("t2") or n.startswith(("t5", "t6")):
+            self.set_music("ddlc_sayori")
+        elif n.startswith(("t1", "t7", "t9", "td")):
+            self.set_music("ddlc_main" if n.startswith("t1") else "ddlc_dreams")
+        else:
+            self.set_music("ddlc_dreams")
+
+    def set_music(self, track):
+        if track == self.music_track:
+            return
+        self.music_track = track
+        if track:
+            self.line(f"bgm play {track} loop")
+        else:
+            self.line("bgm stop")
 
     def transition(self, name):
         """Переход Ren'Py -> эффект движка."""
@@ -429,6 +517,16 @@ class Converter:
                     self.do_hide(m.group(1))
                 continue
 
+            if stripped.startswith("play music"):
+                m = re.search(r'play music\s+"?([^"\s]+)"?', stripped)
+                if m:
+                    self.music(m.group(1))
+                continue
+
+            if stripped.startswith("stop music"):
+                self.set_music(None)
+                continue
+
             if stripped.startswith("with "):
                 self.transition(stripped[5:].strip())
                 continue
@@ -563,6 +661,7 @@ or those easily disturbed.
 endsplash
 
 @title
+bgm play ddlc_main loop
 bg ddlc_title
 menu ""
   "NEW GAME" -> newgame
@@ -636,7 +735,7 @@ def main():
             if m:
                 conv.labels[m.group(2)] = (path, n + 1, len(m.group(1)) + 4)
 
-    VIRTUAL = {"endgame"}
+    VIRTUAL = {"endgame", "poem"}
     missing = [c for c in chain if c not in conv.labels and c not in VIRTUAL]
     if missing:
         raise SystemExit("нет таких меток: " + ", ".join(missing))
@@ -657,6 +756,12 @@ def main():
     for path in order:
         conv.cur_label = ""
         conv.convert(conv.files[path], 0, 0)
+
+    poem_words = load_poem_words(game_dir)
+    for n, label in enumerate(chain):
+        if label == "poem":
+            succ = chain[n + 1] if n + 1 < len(chain) else ""
+            emit_poem(conv, poem_words, succ)
 
     if "endgame" in chain:
         n = chain.index("endgame")
