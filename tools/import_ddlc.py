@@ -916,8 +916,13 @@ def main():
     tmp = os.path.join(script_out, "main.vns")
     emit_header(tmp, chain[0])
     head = open(tmp, encoding="utf-8").read()
+    body = "\n".join(conv.out)
+    # Акт 3: если monika.chr удалён во время разговора, оригинал заканчивает
+    # игру. Проверка в начале цикла ch30_loop даёт тот же эффект.
+    if "@ch30_loop" in body and "@ch30_end" in body:
+        body = body.replace("@ch30_loop\n", "@ch30_loop\nif 43 1 goto ch30_end\n", 1)
     with open(tmp, "w", encoding="utf-8") as f:
-        f.write(head + "\n" + "\n".join(conv.out) + "\n")
+        f.write(head + "\n" + body + "\n")
 
     print("готово:", out_project)
     print("  меток:", len(chain), " реплик:",
