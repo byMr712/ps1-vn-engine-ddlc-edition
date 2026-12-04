@@ -1596,6 +1596,11 @@ void vm_render(void)
                     box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
                              cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
             }
+            /* Обводка имени: чёрные копии со сдвигом на 1 px. */
+            font_draw(cur_name, -1, NAME_X - 1, NAME_Y, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, NAME_X + 1, NAME_Y, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, NAME_X, NAME_Y - 1, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, NAME_X, NAME_Y + 1, Z_TEXT, 15, 10, 15);
             if (cfg_text_shadow)
                 font_draw(cur_name, -1, NAME_X + 1, NAME_Y + 1, Z_TEXT, 30, 10, 20);
             font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT,
