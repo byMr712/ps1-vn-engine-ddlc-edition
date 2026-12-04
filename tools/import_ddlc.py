@@ -229,7 +229,18 @@ def emit_share(conv, chapter, label, successor):
         scene(f"ch{chapter}_m_end")
     scene(f"ch{chapter}_m_end")
     conv.line(f"goto {label}_after")
+    # Три показа за главу: счётчик на двух флагах (45/46, 47/48, 49/50).
+    f1 = 45 + 2 * (chapter - 1)
+    f2 = f1 + 1
     conv.line(f"@{label}_after")
+    conv.line(f"if {f2} 1 goto {label}_done")
+    conv.line(f"if {f1} 1 goto {label}_round3")
+    conv.line(f"set {f1} 1")
+    conv.line("goto " + label)
+    conv.line(f"@{label}_round3")
+    conv.line(f"set {f2} 1")
+    conv.line("goto " + label)
+    conv.line(f"@{label}_done")
     conv.line("goto " + successor if successor else "end")
 
 
