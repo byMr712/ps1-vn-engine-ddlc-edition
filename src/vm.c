@@ -1444,11 +1444,17 @@ void vm_render(void)
        Рисуем отдельно от сцены — ни фона, ни персонажей тут нет. */
     if (state == S_SPLASH) {
         int lines = font_lines(splash_text);
+        /* Фон предупреждения (обложка предупреждения DDLC), если задан. */
+        if (bg_img.loaded)
+            img_draw(&bg_img, bg_off_x, bg_off_y, Z_BG);
         int w = font_strwidth(splash_text);
         int x = (SCR_W - w) / 2;
         int y = (SCR_H - lines * 20) / 2;    /* 20 = LINE_STEP из gfx.c */
         if (x < 0) x = 0;
-        font_draw(splash_text, -1, x, y, Z_TEXT, 230, 230, 230);
+        font_draw(splash_text, -1, x, y, Z_TEXT,
+                  bg_img.loaded ? 60 : 230,
+                  bg_img.loaded ? 50 : 230,
+                  bg_img.loaded ? 55 : 230);
         fade_draw(splash_fade);
 #if !VN_RELEASE
     if (dbg_on) dbg_draw();

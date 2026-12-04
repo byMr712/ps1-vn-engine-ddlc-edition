@@ -740,6 +740,8 @@ def emit_header(path, start):
     header = f"""# DDLC: титульный экран и вход в игру.
 # Сгенерировано tools/import_ddlc.py — правьте шаблон в импортере.
 @boot
+bg warning
+fade in 0.5s
 splash 4
 This game is not suitable for children
 or those easily disturbed.
@@ -808,6 +810,17 @@ def main():
                 srpa.read("poemwords.txt"))
 
     build_ui_art(rpa, out_project)
+    # фон экрана предупреждения
+    try:
+        ok = False
+        for ext in (".png", ".jpg", ".JPG"):
+            if rpa.has("images/bg/warning" + ext):
+                convert_bg(rpa, "warning" + ext,
+                           os.path.join(out_project, "art", "bg", "warning.png"))
+                ok = True
+                break
+    except Exception:
+        pass
     conv = Converter(rpa, images, bgs, art_dir)
 
     # все главы, которые лежат рядом с chain.txt
