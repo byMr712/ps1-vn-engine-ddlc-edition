@@ -578,8 +578,9 @@ static void vm_step(void)
         switch (op) {
 
         case OP_POEM:
-        poem_start();
-        break;
+            pc += 1;
+            poem_start();
+            break;
 
     case OP_END:
             state = S_END;
@@ -1016,11 +1017,13 @@ static void poem_draw(void)
     font_draw(line, -1, SCR_W - 12 - font_strwidth(line), 10, Z_TEXT,
               40, 30, 35);
 
+    stickers_draw((u_int)playtime);
+
     for (i = 0; i < POEM_SLOTS; i++) {
         x = 22 + (i % 2) * 150;
-        y = 44 + (i / 2) * 36;
+        y = 24 + (i / 2) * 24;
         if (i == poem_cur)
-            box_draw(x - 8, y - 5, 142, 28, 255, 168, 210, -1, Z_BOX);
+            box_draw(x - 8, y - 4, 142, 22, 255, 168, 210, -1, Z_BOX);
         font_draw(poem_word(poem_slot[i]), -1, x, y, Z_TEXT, 35, 25, 30);
     }
 }
@@ -1157,6 +1160,9 @@ void vm_update(void)
             poem_s += poem_appeal(w, 0);
             poem_n += poem_appeal(w, 1);
             poem_y += poem_appeal(w, 2);
+            if (poem_appeal(w, 0) >= 3) stickers_hop(0, (u_int)playtime);
+            if (poem_appeal(w, 1) >= 3) stickers_hop(1, (u_int)playtime);
+            if (poem_appeal(w, 2) >= 3) stickers_hop(2, (u_int)playtime);
             poem_picks++;
             if (poem_picks >= POEM_PICKS) {
                 flags[32] = poem_s > 255 ? 255 : (u_char)poem_s;

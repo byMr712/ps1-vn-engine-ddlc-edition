@@ -19,7 +19,8 @@ static u_char script_data[SCRIPT_MAX] __attribute__((aligned(4)));
 static u_char font_tim[40 * 1024]     __attribute__((aligned(4)));
 static u_char font_widths[2048];
 static u_char ui_box_tim[16 * 1024] __attribute__((aligned(4)));
-static u_char ui_name_tim[8 * 1024] __attribute__((aligned(4)));   /* CD читает секторами, нужен запас */
+static u_char ui_name_tim[8 * 1024] __attribute__((aligned(4)));
+static u_char st_tim[6][8 * 1024] __attribute__((aligned(4)));   /* CD читает секторами, нужен запас */
 
 /*
  * Фатальная ошибка. На консоли терминала нет, поэтому вместо молчаливого
@@ -120,6 +121,20 @@ int main(void)
     if (cd_load_to("\\DATA\\SYS\\UI0.TIM;1", ui_box_tim, sizeof(ui_box_tim), NULL) &&
         cd_load_to("\\DATA\\SYS\\UI1.TIM;1", ui_name_tim, sizeof(ui_name_tim), NULL))
         ui_init((u_long *)ui_box_tim, (u_long *)ui_name_tim);
+
+    {
+        const u_long *st[6];
+        int i, ok = 1;
+        for (i = 0; i < 6; i++) {
+            char path[32];
+            sprintf(path, "\\DATA\\SYS\\ST%d.TIM;1", i);
+            if (!cd_load_to(path, st_tim[i], sizeof(st_tim[i]), NULL))
+                ok = 0;
+            st[i] = (const u_long *)st_tim[i];
+        }
+        if (ok)
+            stickers_init(st);
+    }
 
     /* Оформление меню: игра задаёт его в game.txt, сборка кладёт
        GAME.CFG на диск. Без файла остаются значения по умолчанию. */

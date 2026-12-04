@@ -199,6 +199,23 @@ def render_glyph(font, ch, baseline):
     return cell
 
 
+def build_stickers():
+    """ST0..ST5.TIM — чиби-девушки для мини-игры стихов (2 кадра)."""
+    tags = ("s", "n", "y")
+    n = 0
+    for g, tag in enumerate(tags):
+        for fr in (1, 2):
+            src = os.path.join(ROOT, "ui", "poem", f"{tag}{fr}.png")
+            if not os.path.exists(src):
+                print("STICKERS: нет ui/poem — прыжков девушек не будет")
+                return
+            tim = png_to_tim(src, 896 + 12 * n, 110, bpp=4,
+                             cx=0, cy=488 + n, alpha="cut")
+            open(out_path(DIR_SYS, f"ST{n}.TIM"), "wb").write(tim)
+            n += 1
+    print(f"ST0..ST{n-1}.TIM чиби-девушки (2 кадра)")
+
+
 def build_poem():
     """SYS/POEM.BIN: слова мини-игры стихов (poemwords.txt в корне)."""
     src = os.path.join(ROOT, "poemwords.txt")
@@ -1775,6 +1792,7 @@ def main():
     widths = build_font()
     build_ui()
     build_poem()
+    build_stickers()
     check_scene_limit()
     assets, scenes = discover_assets()
     videos, video_order = build_videos()

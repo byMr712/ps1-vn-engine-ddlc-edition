@@ -160,7 +160,7 @@ def load_poem_words(game_dir):
     return words
 
 
-def emit_poem(conv, words, successor):
+def emit_poem(conv, words, label, successor):
     """Мини-игра стихов: 20 раундов по 4 слова, как выбор в движке.
 
     Оригинал показывает 10 слов на странице и считает симпатии; здесь
@@ -173,7 +173,7 @@ def emit_poem(conv, words, successor):
     import random
     conv.poem_count = getattr(conv, "poem_count", 0) + 1
     conv.line(f'chapter "Poem {conv.poem_count}"')
-    conv.line("@poem")
+    conv.line("@" + label)
     for i in range(4):
         conv.line(f"char {i} hide")
     if conv.bg("poem"):
@@ -679,10 +679,15 @@ def main():
     script_dir = os.path.dirname(os.path.abspath(chain_file))
 
     chain = []
+    poem_n = 0
     for line in open(chain_file, encoding="utf-8"):
         line = line.split("#")[0].strip()
-        if line:
-            chain.append(line)
+        if not line:
+            continue
+        if line == "poem":
+            poem_n += 1
+            line = f"poem{poem_n}"
+        chain.append(line)
 
     rpa = RPA(os.path.join(game_dir, "images.rpa"))
     definitions = open(os.path.join(script_dir, "definitions.rpy"),
@@ -734,8 +739,10 @@ def main():
             if m:
                 conv.labels[m.group(2)] = (path, n + 1, len(m.group(1)) + 4)
 
-    VIRTUAL = {"endgame", "poem"}
-    missing = [c for c in chain if c not in conv.labels and c not in VIRTUAL]
+    VIRTUAL = {"endgame"}
+    virtual = [c for c in chain if c.startswith("poem")]
+    missing = [c for c in chain if c not in conv.labels and c not in VIRTUAL
+               and c not in virtual]
     if missing:
         raise SystemExit("нет таких меток: " + ", ".join(missing))
 
@@ -758,9 +765,9 @@ def main():
 
     poem_words = load_poem_words(game_dir)
     for n, label in enumerate(chain):
-        if label == "poem":
+        if label.startswith("poem"):
             succ = chain[n + 1] if n + 1 < len(chain) else ""
-            emit_poem(conv, poem_words, succ)
+            emit_poem(conv, poem_words, label, succ)
 
     if "endgame" in chain:
         n = chain.index("endgame")

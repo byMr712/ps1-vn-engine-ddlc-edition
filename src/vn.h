@@ -98,6 +98,12 @@ int       ui_init(const u_long *box_tim, const u_long *name_tim);
 int       ui_ready(void);
 void      ui_draw_box(int x, int y);
 void      ui_draw_name(int x, int y);
+
+/* ---- gfx.c: чиби-девушки мини-игры стихов ---- */
+int       stickers_init(const u_long *tims[6]);
+int       stickers_ready(void);
+void      stickers_hop(int girl, u_int now);
+void      stickers_draw(u_int now);
 /* Отрисовка с управлением яркостью и режимом смешивания.
    abr < 0 — как обычно; 0 — пополам с фоном; 1 — сложение. */
 void      img_draw_ex(const VN_IMG *img, int x, int y, int z,

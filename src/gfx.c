@@ -223,6 +223,51 @@ const int char_vram_slot[CHAR_SLOTS] = {
     SLOT_CHAR0, SLOT_CHAR1, SLOT_CHAR2, SLOT_CHAR3
 };
 
+static VN_IMG st_img[6];
+static int    st_ready;
+static u_int  st_start[3];
+
+int stickers_init(const u_long *tims[6])
+{
+    int i;
+    st_ready = 0;
+    for (i = 0; i < 6; i++)
+        if (img_load(&st_img[i], tims[i]) < 0)
+            return -1;
+    st_ready = 1;
+    st_start[0] = st_start[1] = st_start[2] = 0;
+    return 0;
+}
+
+int stickers_ready(void) { return st_ready; }
+
+void stickers_hop(int girl, u_int now)
+{
+    if (girl >= 0 && girl < 3) st_start[girl] = now ? now : 1;
+}
+
+void stickers_draw(u_int now)
+{
+    int g;
+
+    if (!st_ready) return;
+    for (g = 0; g < 3; g++) {
+        int x = 24 + g * 50;
+        int y = 152;
+        int frame = 0, off = 0;
+        if (st_start[g]) {
+            u_int el = now - st_start[g];
+            if (el < 42) {
+                frame = 1;
+                off = ((el % 21) < 10) ? -27 : 0;
+            } else {
+                st_start[g] = 0;
+            }
+        }
+        img_draw(&st_img[g * 2 + frame], x, y + off, Z_CHAR - 1);
+    }
+}
+
 static VN_IMG ui_box_img, ui_name_img;
 
 int ui_init(const u_long *box_tim, const u_long *name_tim)
