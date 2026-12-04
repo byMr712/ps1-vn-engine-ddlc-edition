@@ -1313,6 +1313,11 @@ void vm_update(void)
                 flags[34] = poem_y > 255 ? 255 : (u_char)poem_y;
                 flags[35] = (poem_s >= poem_n && poem_s >= poem_y) ? 0 :
                             (poem_n >= poem_y ? 1 : 2);
+                /* Уровни для сцен обсуждения: 0 плохо, 1 средне, 2 хорошо.
+                   Пороги как POEM_DISLIKE_THRESHOLD=29 / LIKE=45. */
+                flags[36] = poem_s < 29 ? 0 : (poem_s > 45 ? 2 : 1);
+                flags[37] = poem_n < 29 ? 0 : (poem_n > 45 ? 2 : 1);
+                flags[38] = poem_y < 29 ? 0 : (poem_y > 45 ? 2 : 1);
                 state = S_RUN;
             } else {
                 poem_slot[poem_cur] = poem_new_word();
