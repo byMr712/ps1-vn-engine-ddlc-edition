@@ -2,13 +2,21 @@
 # -*- coding: utf-8 -*-
 """import_ddlc.py — перенос DDLC с Ren'Py на движок.
 
-  py tools/import_ddlc.py <game_dir> <out_project> <chapter.rpy> [...]
+  py tools/import_ddlc.py <game_dir> <out_project> <chain.txt>
 
-Из images.rpa достаются фоны и слоистые спрайты (тело + лицо), .rpy
-переводится в сценарий движка: сцены, показ и скрытие персонажей,
-реплики, переходы, ветки, выборы, метки, прыжки.
+chain.txt — порядок прохождения: по одному имени метки на строку, можно
+с комментариями после #. Например:
 
-Что переносится один в один, а что упрощено — docs/ddlc.md.
+  ch0_main
+  ch1_main
+  ch1_end
+  ...
+
+Импортер находит метки во всех главах, которые лежат рядом с chain.txt
+(файлы script-*.rpy, credits.rpy), и собирает один сценарий движка:
+из images.rpa достаёт фоны и слоистые спрайты, из .rpy — сцены, показы,
+реплики, ветки, выборы, метки и прыжки. Возврат из главы ведёт к следующей
+метке цепочки. Что упрощено — docs/ddlc.md.
 """
 
 import os
@@ -16,6 +24,7 @@ import re
 import sys
 import zlib
 import pickle
+import struct
 
 from PIL import Image
 
@@ -23,17 +32,17 @@ SCREEN_W, SCREEN_H = 320, 240
 SPRITE_W, SPRITE_H = 192, 192
 SPRITE_Y = 185 - SPRITE_H          # низ фигуры на 185, верх уходит за экран
 
-# xcenter трансформа -> x левого края спрайта на экране 320.
+PLAYER_NAME = "Игрок"              # ввод имени на PS1 пока не сделан
+
+# xcenter трансформа -> центр фигуры на экране 320.
 POS = {
     "t11": 160, "t21": 100, "t22": 220,
-    "t31": 60, "t32": 160, "t33": 260,
+    "t31": 40, "t32": 160, "t33": 280,
     "t41": 40, "t42": 120, "t43": 200, "t44": 280,
     "center": 160, "truecenter": 160, "left": 80, "right": 240,
     "s11": 160, "s21": 100, "s22": 220,
     "h11": 160, "h21": 100, "h22": 220,
 }
-
-PLAYER_NAME = "Игрок"       # ввод имени на PS1 пока не сделан
 
 SPEAKERS = {
     "s": "Сайори", "n": "Нацуки", "y": "Юри", "m": "Моника",
@@ -44,20 +53,34 @@ SPEAKERS = {
 class RPA:
     def __init__(self, path):
         self.data = open(path, "rb").read()
-        line = self.data[:self.data.index(b"\n")].decode()
-        m = re.match(r"RPA-3\.0 ([0-9a-fA-F]+) ([0-9a-fA-F]+)", line)
+        line = self.data[:self.data.index(b"\n")].decode("latin-1")
+        m = re.match(r"RPA-3\.[0-9] ([0-9a-fA-F]+) ([0-9a-fA-F]+)", line)
         self.off = int(m.group(1), 16)
         self.key = int(m.group(2), 16)
-        self.index = pickle.loads(zlib.decompress(self.data[self.off:]))
+        self.index = pickle.loads(zlib.decompress(self.data[self.off:]),
+                                  encoding="latin-1")
 
     def read(self, name):
         item = self.index[name]
-        parts = [item] if isinstance(item, tuple) else item
+        if isinstance(item, (list, tuple)) and item and \
+                isinstance(item[0], (list, tuple)):
+            parts = item
+        else:
+            parts = [item]
         out = b""
         for ent in parts:
-            offset, length = ent[0] ^ self.key, ent[1] ^ self.key
-            out += self.data[offset:offset + length]
+            if len(ent) == 2:
+                off, ln = ent[0] ^ self.key, ent[1] ^ self.key
+                out += self.data[off:off + ln]
+            else:
+                off, ln, prefix = ent
+                n = (ln ^ self.key) - len(prefix)
+                out += prefix.encode("latin-1") + \
+                    self.data[(off ^ self.key):(off ^ self.key) + n]
         return out
+
+    def has(self, name):
+        return name in self.index
 
 
 def load_png(rpa, path):
@@ -66,7 +89,6 @@ def load_png(rpa, path):
 
 
 def parse_images(definitions):
-    """Имя образа ('sayori 1a') -> список слоёв."""
     images = {}
     for line in definitions.split("\n"):
         m = re.match(r'\s*image\s+([a-z]+)\s+([0-9a-z]+)\s*=\s*im\.Composite\(.*?\)', line)
@@ -77,11 +99,42 @@ def parse_images(definitions):
 
 
 def parse_bgs(definitions):
+    """Фоны: обычные строки и составные блоки (image bg X: ...).
+
+    Составной DDLC-фон club_day2 — случайный выбор из club.png и
+    club-skill.png; берём первый вариант, на 320x240 разница не видна.
+    """
     bgs = {}
-    for line in definitions.split("\n"):
-        m = re.match(r'\s*image\s+bg\s+(\w+)\s*=\s*"bg/([^"]+)"', line)
+    lines = definitions.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m = re.match(r'\s*image\s+bg\s+([\w-]+)\s*=\s*"bg/([^"]+)"', line)
         if m:
             bgs[m.group(1)] = m.group(2)
+            i += 1
+            continue
+        m = re.match(r'\s*image\s+bg\s+([\w-]+)\s*:\s*$', line)
+        if m:
+            name = m.group(1)
+            i += 1
+            while i < len(lines) and (not lines[i].strip() or
+                                      len(lines[i]) - len(lines[i].lstrip(" ")) > 0):
+                inner = lines[i].strip()
+                f = re.match(r'^"bg/([^"]+)"$', inner)
+                if f and name not in bgs:
+                    bgs[name] = f.group(1)
+                f = re.match(r'^"bg\s+([\w-]+)"$', inner)
+                if f and name not in bgs:
+                    bgs[name] = f.group(1)      # ссылка на другой фон
+                i += 1
+            continue
+        i += 1
+    # ссылки на другие фоны разрешаем до файла
+    for _ in range(3):
+        for k, v in list(bgs.items()):
+            if not v.lower().endswith((".png", ".jpg", ".jpeg")) and v in bgs:
+                bgs[k] = bgs[v]
     return bgs
 
 
@@ -97,10 +150,12 @@ def build_sprite(rpa, layers, out):
 def convert_bg(rpa, name, out):
     if name == "black":
         Image.new("RGB", (SCREEN_W, SCREEN_H), (0, 0, 0)).save(out)
-        return
+        return True
     if name == "white":
         Image.new("RGB", (SCREEN_W, SCREEN_H), (255, 255, 255)).save(out)
-        return
+        return True
+    if not rpa.has(f"images/bg/{name}"):
+        return False
     im = load_png(rpa, f"images/bg/{name}").convert("RGB")
     crop_w = round(im.height * SCREEN_W / SCREEN_H)
     left = (im.width - crop_w) // 2
@@ -108,42 +163,91 @@ def convert_bg(rpa, name, out):
     im = im.resize((SCREEN_W, SCREEN_H), Image.LANCZOS)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     im.save(out)
+    return True
+
+
+def cond_true(text):
+    """Правда ли условие при всех флагах 0 (стихи не играются)."""
+    t = text.strip()
+    if t in ("True", "true"):
+        return True
+    if t in ("False", "false"):
+        return False
+    if t.startswith("persistent.") or "renpy." in t:
+        return False
+    m = re.match(r'^(?:not\s+)?(\w+)\s*(>=|<=|==|!=|>|<)\s*(-?\d+)$', t)
+    if m:
+        left, op, right = 0, m.group(2), int(m.group(3))
+        return {">=": left >= right, "<=": left <= right,
+                "==": left == right, "!=": left != right,
+                ">": left > right, "<": left < right}[op]
+    m = re.match(r'^(\w+)$', t)
+    if m:                             # булев флаг
+        return False
+    return False
 
 
 class Converter:
-    def __init__(self, rpa, images, bgs, art_dir, start_label):
+    def __init__(self, rpa, images, bgs, art_dir):
         self.rpa = rpa
         self.images = images
         self.bgs = bgs
         self.art_dir = art_dir
         self.out = []
-        self.slots = {}           # who -> слот движка
-        self.current = {}         # who -> (expr, x)
+        self.files = {}           # путь -> список строк
+        self.image_defs = {}      # имя образа -> путь внутри images.rpa
+        self.labels = {}          # имя -> (путь, индекс тела, отступ)
+        self.slots = {}
+        self.current = {}
+        self.cur_label = ""
+        self.entry = ""
+        self.successor = ""
+        self.chain = []
+        self.chain_set = set()
+        self.successors = {}
         self.label_id = 0
-        self.stats = {"menu": 0, "if": 0, "call": 0, "unknown": set()}
-        self.start_label = start_label
-        self.labels = {}          # имя -> (строка, отступ тела)
         self.call_depth = 0
-        self.lines = []
+        self.stats = {"menu": 0, "if": 0, "call": 0, "skipped": set()}
 
     # ---- ресурсы ----
-    def sprite(self, who, expr, x):
+    def sprite(self, who, expr):
         path = os.path.join(self.art_dir, "char", who, expr + ".png")
-        if not os.path.exists(path):
-            layers = self.images.get(f"{who} {expr}")
-            if not layers:
-                return False
-            build_sprite(self.rpa, layers, path)
+        if os.path.exists(path):
+            return True
+        layers = self.images.get(f"{who} {expr}")
+        if not layers:
+            return False
+        build_sprite(self.rpa, layers, path)
+        return True
+
+    def cg(self, name):
+        """CG или иллюстрация из image-определения — как фон 320x240."""
+        path = os.path.join(self.art_dir, "bg", name + ".png")
+        if os.path.exists(path):
+            return True
+        src = self.image_defs.get(name)
+        if not src:
+            return False
+        if not self.rpa.has(src):
+            return False
+        im = load_png(self.rpa, src).convert("RGB")
+        k = max(SCREEN_W / im.width, SCREEN_H / im.height)
+        im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))),
+                       Image.LANCZOS)
+        left = (im.width - SCREEN_W) // 2
+        top = (im.height - SCREEN_H) // 2
+        im = im.crop((left, top, left + SCREEN_W, top + SCREEN_H))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        im.save(path)
         return True
 
     def bg(self, name):
-        if os.path.exists(os.path.join(self.art_dir, "bg", name + ".png")):
+        path = os.path.join(self.art_dir, "bg", name + ".png")
+        if os.path.exists(path):
             return True
-        file = self.bgs.get(name)
-        if not file:
-            return False
-        convert_bg(self.rpa, file, os.path.join(self.art_dir, "bg", name + ".png"))
-        return True
+        if name in ("black", "white"):
+            return convert_bg(self.rpa, name, path)
+        return convert_bg(self.rpa, self.bgs.get(name, name + ".png"), path)
 
     def slot(self, who):
         if who not in self.slots:
@@ -153,15 +257,14 @@ class Converter:
                     self.slots[who] = i
                     break
             else:
-                self.slots = {w: s for w, s in self.slots.items() if s < 3}
-                self.slots[who] = 3
+                self.slots[who] = 0
         return self.slots[who]
 
     def new_label(self, tag):
         self.label_id += 1
         return f"{tag}_{self.label_id}"
 
-    # ---- сценарий ----
+    # ---- вывод ----
     def line(self, text):
         self.out.append(text)
 
@@ -171,16 +274,20 @@ class Converter:
         clean = clean.replace("%", "%%")
         self.line(" " + clean)
 
-    def do_show(self, who, expr, at, zorder):
+    def do_show(self, who, expr, at):
         if expr is None:
             expr = self.current.get(who, ("1a", at))[0]
         cx = POS.get(at, self.current.get(who, ("", 160))[1])
-        x = cx - SPRITE_W // 2          # POS — центр фигуры, движок ждёт левый край
+        x = cx - SPRITE_W // 2
         self.current[who] = (expr, cx)
-        if who == "bg":
+        if who in ("bg", "black", "white", "end"):
             return
-        if self.sprite(who, expr, x):
+        if self.sprite(who, expr):
             self.line(f"char {self.slot(who)} {who}/{expr} {x} {SPRITE_Y}")
+            return
+        if self.cg(who):
+            self.line("bg " + who)
+            self.line("fade in 0.4s")
 
     def do_hide(self, who):
         if who not in self.slots:
@@ -188,8 +295,62 @@ class Converter:
         self.line(f"char {self.slots.pop(who)} hide")
         self.current.pop(who, None)
 
-    def convert(self, lines, i, indent, stop_on_dedent=True):
-        """Разбирает блок строк с отступом >= indent. Возвращает новый i."""
+    # ---- разбор ----
+    def scan_block_end(self, lines, i, indent):
+        """Индекс строки после блока с отступом >= indent."""
+        while i < len(lines):
+            raw = lines[i]
+            if not raw.strip():
+                i += 1
+                continue
+            if len(raw) - len(raw.lstrip(" ")) < indent:
+                return i
+            i += 1
+        return i
+
+    def handle_if(self, lines, i, cur, cond_text):
+        """Выбирает ветку по нулевым флагам, разбирает только её."""
+        branches = []          # (условие или None для else, начало тела, отступ)
+        body = []
+        while True:
+            start = i
+            end = self.scan_block_end(lines, i, cur + 4)
+            body.append((start, end))
+            nxt = end
+            while nxt < len(lines) and not lines[nxt].strip():
+                nxt += 1
+            if nxt < len(lines):
+                s = lines[nxt].strip()
+                ind = len(lines[nxt]) - len(lines[nxt].lstrip(" "))
+                if ind == cur and s.startswith("elif "):
+                    branches.append((cond_text, start, cur + 4))
+                    cond_text = s[5:].rstrip(":").strip()
+                    i = nxt + 1
+                    continue
+                if ind == cur and s == "else:":
+                    branches.append((cond_text, start, cur + 4))
+                    branches.append((None, nxt + 1, cur + 4))
+                    end_all = self.scan_block_end(lines, nxt + 1, cur + 4)
+                    break
+            branches.append((cond_text, start, cur + 4))
+            end_all = end
+            break
+
+        chosen = None
+        fallback = None
+        for cond, start, indent in branches:
+            if cond is None:
+                fallback = (start, indent)
+            elif chosen is None and cond_true(cond):
+                chosen = (start, indent)
+        if chosen is None:
+            chosen = fallback
+        self.stats["if"] += 1
+        if chosen:
+            self.convert(lines, chosen[0], chosen[1])
+        return end_all
+
+    def convert(self, lines, i, indent):
         while i < len(lines):
             raw = lines[i]
             stripped = raw.strip()
@@ -198,7 +359,7 @@ class Converter:
             if not stripped:
                 i += 1
                 continue
-            if cur < indent and stop_on_dedent:
+            if cur < indent:
                 return i
             if stripped.startswith("#"):
                 i += 1
@@ -208,31 +369,28 @@ class Converter:
 
             if stripped.startswith("label "):
                 name = stripped[6:].rstrip(":").strip()
-                self.line("@" + name)
+                self.cur_label = name
+                if not self.call_depth:
+                    self.line("@" + name)
+                    if name in self.chain_set:
+                        self.line(f'chapter "{name}"')
                 continue
 
             if stripped.startswith("scene "):
-                m = re.match(r'scene\s+bg\s+([\w-]+)', stripped)
+                m = re.match(r'scene\s+(?:bg\s+)?([\w-]+)', stripped)
                 if m and self.bg(m.group(1)):
                     for who in list(self.slots):
                         self.do_hide(who)
                     self.line("bg " + m.group(1))
-                    if " with " in stripped:
-                        self.line("fade in 0.4s")
-                elif not m:
-                    self.stats["unknown"].add(stripped[:30])
+                    self.line("fade in 0.4s")
                 continue
 
             if stripped.startswith("show "):
                 m = re.match(r'show\s+(\w+)(?:\s+([0-9a-z]+))?', stripped)
                 if m:
                     at = re.search(r'\bat\s+([\w]+)', stripped)
-                    if at:
-                        at = at.group(1)
-                    else:
-                        zm = re.search(r'\bbg\b', stripped)
-                        at = "center" if not zm else None
-                    self.do_show(m.group(1), m.group(2), at, 0)
+                    at = at.group(1) if at else "center"
+                    self.do_show(m.group(1), m.group(2), at)
                 continue
 
             if stripped.startswith("hide "):
@@ -241,42 +399,26 @@ class Converter:
                     self.do_hide(m.group(1))
                 continue
 
-            if stripped.startswith("play ") or stripped.startswith("stop "):
-                continue
-
-            if stripped.startswith("with ") or stripped.startswith("window") \
-                    or stripped.startswith("nvl") or stripped.startswith("pause"):
-                continue
-
-            if stripped.startswith("$"):
+            if stripped.startswith(("play ", "stop ", "queue ", "with ",
+                                    "window", "nvl", "pause", "$",
+                                    "define ", "default ", "init",
+                                    "transform ", "style ", "image ")):
+                # у image/init/transform бывает блок с отступом
+                if stripped.endswith(":") or stripped.startswith(("init", "transform", "image")):
+                    i = self.scan_block_end(lines, i, cur + 4)
                 continue
 
             if stripped.startswith("python"):
-                # пропускаем блок по отступу
-                base = cur
-                while i < len(lines):
-                    nxt = lines[i]
-                    if not nxt.strip():
-                        i += 1
-                        continue
-                    if len(nxt) - len(nxt.lstrip(" ")) <= base:
-                        break
-                    i += 1
+                i = self.scan_block_end(lines, i, cur + 4)
                 continue
 
             if stripped.startswith(("if ", "elif ", "else")) and stripped.endswith(":"):
-                self.stats["if"] += 1
-                # линейный проход: берём ветку if, остальные только пропускаем
-                i = self.convert(lines, i, cur + 4)
-                while i < len(lines):
-                    nxt = lines[i]
-                    if not nxt.strip():
-                        i += 1
-                        continue
-                    ncur = len(nxt) - len(nxt.lstrip(" "))
-                    if ncur != cur or not nxt.strip().startswith(("elif ", "else")):
-                        break
-                    i = self.skip_block(lines, i + 1, cur + 4)
+                cond_text = stripped.split(" ", 1)[1].rstrip(":") if " " in stripped else "True"
+                if stripped.startswith("elif ") or stripped.startswith("else"):
+                    # сюда попадаем только если handle_if не обработал
+                    i = self.scan_block_end(lines, i, cur + 4)
+                    continue
+                i = self.handle_if(lines, i, cur, cond_text)
                 continue
 
             if stripped.startswith("menu"):
@@ -285,25 +427,30 @@ class Converter:
                 continue
 
             if stripped.startswith("call "):
-                self.stats["call"] += 1
                 name = stripped[5:].strip()
+                if name.startswith(("expression ", "screen ")) or name.startswith("("):
+                    self.stats["skipped"].add("call " + name[:24])
+                    continue
+                self.stats["call"] += 1
                 where = self.labels.get(name)
                 if where:
+                    path, start, ind = where
+                    saved = self.cur_label
                     self.call_depth += 1
-                    self.convert(self.lines, where[0], where[1])
+                    self.convert(self.files[path], start, ind)
                     self.call_depth -= 1
+                    self.cur_label = saved
                 continue
 
             if stripped.startswith("jump "):
                 self.line("goto " + stripped[5:].strip())
                 continue
 
-            if stripped.startswith("return"):
-                if not self.call_depth:
-                    self.line("end")
-                continue
-            if stripped == "end":
-                self.line("end")
+            if stripped.startswith("return") or stripped == "end":
+                if self.call_depth:
+                    continue
+                succ = self.successors.get(self.cur_label)
+                self.line("goto " + succ if succ else "end")
                 continue
 
             m = re.match(r'^([a-z]{1,2})(?:\s+([0-9a-z]+))?\s+"(.*)"$', stripped)
@@ -312,9 +459,9 @@ class Converter:
                 if expr and tag in ("s", "n", "y", "m"):
                     cx = self.current.get(tag, ("", 160))[1]
                     self.current[tag] = (expr, cx)
-                    x = cx - SPRITE_W // 2
-                    if self.sprite(tag, expr, x):
-                        self.line(f"char {self.slot(tag)} {tag}/{expr} {x} {SPRITE_Y}")
+                    if self.sprite(tag, expr):
+                        self.line(f"char {self.slot(tag)} {tag}/{expr} "
+                                  f"{cx - SPRITE_W // 2} {SPRITE_Y}")
                 name = SPEAKERS.get(tag, "")
                 self.line("name" if not name else "name " + name)
                 self.text_line(msg)
@@ -326,25 +473,11 @@ class Converter:
                 self.text_line(m.group(1))
                 continue
 
-            self.stats["unknown"].add(stripped[:36])
+            self.stats["skipped"].add(stripped[:40])
 
-        return i
-
-    def skip_block(self, lines, i, indent):
-        """Пропускает блок строк с отступом >= indent, ничего не выводя."""
-        while i < len(lines):
-            raw = lines[i]
-            if not raw.strip():
-                i += 1
-                continue
-            cur = len(raw) - len(raw.lstrip(" "))
-            if cur < indent:
-                return i
-            i += 1
         return i
 
     def menu(self, lines, i, base):
-        """menu с вариантами: первая ветка становится выбором движка."""
         options = []
         while i < len(lines):
             raw = lines[i]
@@ -357,20 +490,12 @@ class Converter:
                 break
             m = re.match(r'^"([^"]*)"\s*(:?)\s*$', s)
             if m and cur == base + 4 and not m.group(2):
-                i += 1            # заголовок меню, не вариант
+                i += 1                    # заголовок меню
                 continue
             if m and cur == base + 4:
                 options.append((m.group(1), i + 1))
                 i += 1
-                # пропустить блок варианта
-                while i < len(lines):
-                    nxt = lines[i]
-                    if not nxt.strip():
-                        i += 1
-                        continue
-                    if len(nxt) - len(nxt.lstrip(" ")) <= cur:
-                        break
-                    i += 1
+                i = self.scan_block_end(lines, i, cur + 4)
                 continue
             i += 1
 
@@ -378,15 +503,13 @@ class Converter:
             return i
 
         after = self.new_label("menu_end")
-        targets = []
-        for n, (title, start) in enumerate(options):
-            lab = self.new_label("menu")
-            targets.append((title, lab, start))
+        targets = [(title, self.new_label("menu"), start)
+                   for title, start in options]
 
-        self.line('choice')
+        self.line("choice")
         for title, lab, _ in targets:
             self.line(f'  "{title.replace(chr(34), "")}" -> {lab}')
-        self.line('endchoice')
+        self.line("endchoice")
 
         for title, lab, start in targets:
             self.line("@" + lab)
@@ -401,17 +524,17 @@ def emit_header(path, start):
 # Сгенерировано tools/import_ddlc.py — правьте шаблон в импортере.
 @boot
 splash 4
-Эта игра не предназначена для детей
-или людей с повышенной чувствительностью.
+This game is not suitable for children
+or those easily disturbed.
 endsplash
 
 @title
 bg ddlc_title
 menu ""
-  "НОВАЯ ИГРА" -> newgame
-  "ЗАГРУЗИТЬ" -> load
-  "НАСТРОЙКИ" -> settings
-  "ВЫХОД" -> quit
+  "NEW GAME" -> newgame
+  "LOAD" -> load
+  "SETTINGS" -> settings
+  "QUIT" -> quit
 endmenu
 
 @newgame
@@ -428,18 +551,22 @@ end
 def main():
     if len(sys.argv) < 4:
         raise SystemExit(__doc__)
-    game_dir, out_project = sys.argv[1], sys.argv[2]
-    chapters = sys.argv[3:]
+    game_dir, out_project, chain_file = sys.argv[1], sys.argv[2], sys.argv[3]
+    script_dir = os.path.dirname(os.path.abspath(chain_file))
+
+    chain = []
+    for line in open(chain_file, encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if line:
+            chain.append(line)
 
     rpa = RPA(os.path.join(game_dir, "images.rpa"))
-    definitions = open(os.path.join(os.path.dirname(chapters[0]), "definitions.rpy"),
+    definitions = open(os.path.join(script_dir, "definitions.rpy"),
                        encoding="utf-8").read()
     images = parse_images(definitions)
     bgs = parse_bgs(definitions)
 
     art_dir = os.path.join(out_project, "art")
-    # Титульный экран собран заранее (панель, логотип, четыре девушки):
-    # из images.rpa его не взять, поэтому берём готовый файл движка.
     title_src = os.path.join(os.path.dirname(__file__), "..", "art", "bg",
                              "ddlc_title.png")
     title_dst = os.path.join(art_dir, "bg", "ddlc_title.png")
@@ -448,37 +575,82 @@ def main():
         import shutil
         shutil.copyfile(title_src, title_dst)
 
-    conv = Converter(rpa, images, bgs, art_dir, "ch0_main")
+    conv = Converter(rpa, images, bgs, art_dir)
 
-    for path in chapters:
-        text = open(path, encoding="utf-8").read()
-        title = os.path.splitext(os.path.basename(path))[0]
-        title = title.replace("script-", "").replace("_", " ")
-        conv.line(f'chapter "{title}"')
-        lines = text.split("\n")
-        conv.lines = lines
+    # все главы, которые лежат рядом с chain.txt
+    sources = sorted(f for f in os.listdir(script_dir)
+                     if f.endswith(".rpy") and
+                     (f.startswith("script-") or f == "credits.rpy"))
+    for name in sources:
+        path = os.path.join(script_dir, name)
+        lines = open(path, encoding="utf-8").read().split("\n")
+        conv.files[path] = lines
+        for n, raw in enumerate(lines):
+            m = re.match(r'\s*image\s+([\w-]+)\s*=\s*"([^"]+\.(?:png|jpg|JPG))"', raw)
+            if m:
+                conv.image_defs[m.group(1)] = m.group(2)
+            m = re.match(r'\s*image\s+([\w-]+)\s*:\s*$', raw)
+            if m and m.group(1) not in conv.image_defs:
+                for nxt in lines[n + 1:n + 4]:
+                    f = re.match(r'\s*"([^"]+\.(?:png|jpg|JPG))"', nxt)
+                    if f:
+                        conv.image_defs[m.group(1)] = f.group(1)
+                        break
         for n, raw in enumerate(lines):
             m = re.match(r'^(\s*)label\s+([\w.]+)\s*:', raw)
             if m:
-                conv.labels[m.group(2)] = (n + 1, len(m.group(1)) + 4)
-        conv.convert(lines, 0, 0)
+                conv.labels[m.group(2)] = (path, n + 1, len(m.group(1)) + 4)
 
-    script_dir = os.path.join(out_project, "script")
-    os.makedirs(script_dir, exist_ok=True)
-    emit_header(os.path.join(script_dir, "main.vns.d"), conv.start_label)
-    head = open(os.path.join(script_dir, "main.vns.d"), encoding="utf-8").read()
-    os.remove(os.path.join(script_dir, "main.vns.d"))
-    with open(os.path.join(script_dir, "main.vns"), "w", encoding="utf-8") as f:
+    VIRTUAL = {"endgame"}
+    missing = [c for c in chain if c not in conv.labels and c not in VIRTUAL]
+    if missing:
+        raise SystemExit("нет таких меток: " + ", ".join(missing))
+
+    conv.chain = chain
+    conv.chain_set = set(chain)
+    for n, label in enumerate(chain):
+        if n + 1 < len(chain):
+            conv.successors[label] = chain[n + 1]
+
+    order = []
+    for label in chain:
+        if label not in conv.labels:
+            continue
+        path = conv.labels[label][0]
+        if path not in order:
+            order.append(path)
+    for path in order:
+        conv.cur_label = ""
+        conv.convert(conv.files[path], 0, 0)
+
+    if "endgame" in chain:
+        n = chain.index("endgame")
+        succ = conv.successors.get("endgame", "")
+        conv.line('chapter "Конец первой части"')
+        conv.line("@endgame")
+        conv.line("bg black")
+        conv.line("fade in 1.0s")
+        conv.line("name")
+        conv.line(" Конец первой части.")
+        conv.line("goto " + succ if succ else "end")
+
+    script_out = os.path.join(out_project, "script")
+    os.makedirs(script_out, exist_ok=True)
+    tmp = os.path.join(script_out, "main.vns")
+    emit_header(tmp, chain[0])
+    head = open(tmp, encoding="utf-8").read()
+    with open(tmp, "w", encoding="utf-8") as f:
         f.write(head + "\n" + "\n".join(conv.out) + "\n")
 
     print("готово:", out_project)
-    print("  реплик:", sum(1 for l in conv.out if l.startswith(" ")))
+    print("  меток:", len(chain), " реплик:",
+          sum(1 for l in conv.out if l.startswith(" ")))
     print("  выборов:", conv.stats["menu"], " веток if:", conv.stats["if"],
-          " call (пропущено):", conv.stats["call"])
-    if conv.stats["unknown"]:
-        print("  не распознано:", len(conv.stats["unknown"]))
-        for u in sorted(conv.stats["unknown"])[:10]:
-            print("   ", u)
+          " call:", conv.stats["call"])
+    if conv.stats["skipped"]:
+        print("  пропущено (первые 12):")
+        for s in sorted(conv.stats["skipped"])[:12]:
+            print("   ", s)
 
 
 if __name__ == "__main__":

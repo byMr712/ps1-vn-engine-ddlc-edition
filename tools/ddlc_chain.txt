@@ -1,0 +1,23 @@
+# порядок прохождения DDLC (английский текст)
+ch0_main
+ch1_main
+ch1_end
+ch2_main
+ch2_end
+ch3_main
+ch3_end
+ch4_main
+ch5_main
+endgame
+ch10_main
+ch20_from_ch10
+ch21_main
+ch21_end
+ch22_main
+ch22_end
+ch23_main
+ch23_end
+ch30_main
+ch30_end
+ch40_main
+credits
