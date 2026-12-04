@@ -124,6 +124,9 @@ def parse_bgs(definitions):
                                       len(lines[i]) - len(lines[i].lstrip(" ")) > 0):
                 inner = lines[i].strip()
                 f = re.match(r'^"bg/([^"]+)"$', inner)
+                if not f:
+                    # ATL-фоны Акта 2 ссылаются как "images/bg/..."
+                    f = re.match(r'^"images/bg/([^"]+)"$', inner)
                 if f and name not in bgs:
                     bgs[name] = f.group(1)
                 f = re.match(r'^"bg\s+([\w-]+)"$', inner)
