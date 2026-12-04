@@ -199,6 +199,35 @@ def render_glyph(font, ch, baseline):
     return cell
 
 
+def build_poem():
+    """SYS/POEM.BIN: слова мини-игры стихов (poemwords.txt в корне)."""
+    src = os.path.join(ROOT, "poemwords.txt")
+    if not os.path.exists(src):
+        print("POEM.BIN: нет poemwords.txt — мини-игра стихов без слов")
+        return
+    words = []
+    for line in open(src, encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if not line or "," not in line:
+            continue
+        parts = [x.strip() for x in line.split(",")]
+        if len(parts) < 4 or not parts[0]:
+            continue
+        try:
+            s_, n_, y_ = int(parts[1]), int(parts[2]), int(parts[3])
+        except ValueError:
+            continue
+        words.append((parts[0], s_, n_, y_))
+    data = bytearray(struct.pack("<H", len(words)))
+    for w, s_, n_, y_ in words:
+        b = w.encode("utf-8")[:23]
+        data += b + bytes(24 - len(b))
+        data += bytes([max(0, min(255, s_)), max(0, min(255, n_)),
+                       max(0, min(255, y_))])
+    open(out_path(DIR_SYS, "POEM.BIN"), "wb").write(bytes(data))
+    print(f"POEM.BIN  слов {len(words)}")
+
+
 def build_ui():
     """Окно диалога и плашка имени из ui/*.png — картинки, а не плашки.
 
@@ -690,12 +719,12 @@ KNOWN_CMDS = {
     "shake", "flash", "tint", "slide",
     "bg", "bgm", "box", "chapter", "char", "choice", "clear", "end", "fade",
     "goto", "if", "menu", "name", "scene", "se", "set", "splash", "str",
-    "voice", "wait",
+    "voice", "wait", "poem",
 }
 
 OPS = dict(END=0, BG=1, CHAR=2, NAME=3, TEXT=4, CLEARBOX=5, WAIT=6,
            FADE=7, BGM=8, SE=9, CHOICE=10, JUMP=11, SET=12, IFJMP=13, BOX=14,
-           STR=15, SPLASH=16, MENU=17, SCENE=18, VOICE=19, CHAPTER=20, FX=21, GALLERY=22)
+           STR=15, SPLASH=16, MENU=17, SCENE=18, VOICE=19, CHAPTER=20, FX=21, GALLERY=22, POEM=23)
 
 
 # Пул строк «зашумляется» потоком от xorshift32. Это не шифрование:
@@ -1036,6 +1065,9 @@ class Compiler:
                     self.gallery_seen[key] = idx
 
                 self.code += bytes([OPS["GALLERY"]]) + struct.pack("<H", idx)
+            elif cmd == "poem":
+                self.code += bytes([OPS["POEM"]])
+
             elif cmd == "chapter":
                 # chapter "Название" — точка сохранения.
                 #
@@ -1221,7 +1253,7 @@ class Compiler:
 
     # Длины опкодов с фиксированным размером
     _FIXED = {0: 1, 1: 3, 2: 8, 19: 3, 20: 5, 21: 6, 22: 3, 3: 5, 4: 5, 5: 1, 6: 3, 7: 3, 8: 2, 9: 2,
-              11: 5, 12: 3, 13: 7, 14: 2, 15: 6, 16: 7}
+              11: 5, 12: 3, 13: 7, 14: 2, 15: 6, 16: 7, 23: 1}
     # Опкоды, после которых приятно рвать главу: экран и так гаснет/чистится
     _SEAM = {5, 7, 1, 15}          # CLEARBOX, FADE, BG, STR
 
@@ -1742,6 +1774,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     widths = build_font()
     build_ui()
+    build_poem()
     check_scene_limit()
     assets, scenes = discover_assets()
     videos, video_order = build_videos()

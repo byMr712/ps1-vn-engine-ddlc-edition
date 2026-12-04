@@ -174,22 +174,13 @@ def emit_poem(conv, words, successor):
     conv.poem_count = getattr(conv, "poem_count", 0) + 1
     conv.line(f'chapter "Poem {conv.poem_count}"')
     conv.line("@poem")
+    for i in range(4):
+        conv.line(f"char {i} hide")
     if conv.bg("poem"):
         conv.line("bg poem")
         conv.line("fade in 0.4s")
-    conv.line("name")
-    conv.line(" Choose words for your poem.")
-    for r in range(20):
-        lab = f"poem_{r + 1}"
-        if r:
-            conv.line("@" + lab)
-        target = f"poem_{r + 2}" if r < 19 else successor
-        if not target:
-            target = ""
-        conv.line("choice")
-        for w in random.sample(words, min(4, len(words))):
-            conv.line(f'  "{w}" -> {target}' if target else f'  "{w}"')
-        conv.line("endchoice")
+    conv.line("poem")
+    conv.line("goto " + successor if successor else "end")
 
 
 def build_ui_art(rpa, out_project):
@@ -707,6 +698,14 @@ def main():
         os.makedirs(os.path.dirname(title_dst), exist_ok=True)
         import shutil
         shutil.copyfile(title_src, title_dst)
+
+    # слова мини-игры — рядом с проектом, их читает build_data
+    sp = os.path.join(game_dir, "scripts.rpa")
+    if os.path.exists(sp):
+        srpa = RPA(sp)
+        if "poemwords.txt" in srpa.index:
+            open(os.path.join(out_project, "poemwords.txt"), "wb").write(
+                srpa.read("poemwords.txt"))
 
     build_ui_art(rpa, out_project)
     conv = Converter(rpa, images, bgs, art_dir)

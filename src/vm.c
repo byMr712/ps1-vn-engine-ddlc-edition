@@ -11,10 +11,10 @@ enum {
     OP_END = 0, OP_BG, OP_CHAR, OP_NAME, OP_TEXT, OP_CLEARBOX,
     OP_WAIT, OP_FADE, OP_BGM, OP_SE, OP_CHOICE, OP_JUMP,
     OP_SET, OP_IFJMP, OP_BOX, OP_STR, OP_SPLASH, OP_MENU, OP_SCENE,
-    OP_VOICE, OP_CHAPTER, OP_FX, OP_GALLERY
+    OP_VOICE, OP_CHAPTER, OP_FX, OP_GALLERY, OP_POEM
 };
 
-enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU };
+enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU, S_POEM };
 
 /* Раскладка текстового окна */
 #define BOX_X   24
@@ -64,6 +64,8 @@ static u_int  ch_target[MAX_CHOICES];
 static int    ch_count, ch_sel;
 
 static u_char flags[MAX_FLAGS];
+
+static void poem_start(void);
 
 /* ---- экранные эффекты ----
    Ни один из них не занимает видеопамять: тряска двигает область показа,
@@ -575,7 +577,11 @@ static void vm_step(void)
         op = rd8(pc);
         switch (op) {
 
-        case OP_END:
+        case OP_POEM:
+        poem_start();
+        break;
+
+    case OP_END:
             state = S_END;
             return;
 
@@ -921,6 +927,104 @@ static void fx_tick(void)
     }
 }
 
+/* ---------------- мини-игра стихов ---------------- */
+
+#define POEM_SLOTS 10
+#define POEM_PICKS 20
+#define POEM_MAX   160
+
+static u_char poem_buf[8192] __attribute__((aligned(4)));
+static int    poem_count = -1;
+static int    poem_slot[POEM_SLOTS];
+static u_char poem_used[POEM_MAX];
+static int    poem_cur, poem_picks, poem_s, poem_n, poem_y;
+static u_int  poem_rng;
+
+static u_int poem_rand(void)
+{
+    poem_rng ^= poem_rng << 13;
+    poem_rng ^= poem_rng >> 17;
+    poem_rng ^= poem_rng << 5;
+    return poem_rng;
+}
+
+static const char *poem_word(int i)
+{
+    return (const char *)(poem_buf + 2 + i * 27);
+}
+
+static int poem_appeal(int i, int k)
+{
+    return poem_buf[2 + i * 27 + 24 + k];
+}
+
+static int poem_load(void)
+{
+    int len;
+
+    if (poem_count >= 0)
+        return poem_count > 0;
+    poem_count = 0;
+    if (!cd_load_to("\\DATA\\SYS\\POEM.BIN;1", poem_buf, sizeof(poem_buf), &len))
+        return 0;
+    if (len < 2)
+        return 0;
+    poem_count = poem_buf[0] | (poem_buf[1] << 8);
+    if (poem_count > POEM_MAX)
+        poem_count = POEM_MAX;
+    if (2 + poem_count * 27 > len)
+        poem_count = (len - 2) / 27;
+    return poem_count > 0;
+}
+
+static int poem_new_word(void)
+{
+    int i, guard = 0;
+
+    do {
+        i = (int)(poem_rand() % (u_int)poem_count);
+    } while (poem_used[i] && ++guard < 500);
+    poem_used[i] = 1;
+    return i;
+}
+
+static void poem_start(void)
+{
+    int i;
+
+    if (!poem_load()) {
+        LOG("poem: нет POEM.BIN\n");
+        return;
+    }
+    for (i = 0; i < poem_count; i++)
+        poem_used[i] = 0;
+    poem_cur = poem_picks = poem_s = poem_n = poem_y = 0;
+    poem_rng = 0x9E3779B9u ^ (u_int)playtime;
+    for (i = 0; i < POEM_SLOTS; i++)
+        poem_slot[i] = poem_new_word();
+    cur_text = NULL;
+    cur_name = NULL;
+    state = S_POEM;
+}
+
+static void poem_draw(void)
+{
+    char line[32];
+    int i, x, y;
+
+    sprintf(line, "%d/%d", poem_picks, POEM_PICKS);
+    font_draw(line, -1, SCR_W - 12 - font_strwidth(line), 10, Z_TEXT,
+              40, 30, 35);
+
+    for (i = 0; i < POEM_SLOTS; i++) {
+        x = 22 + (i % 2) * 150;
+        y = 44 + (i / 2) * 36;
+        if (i == poem_cur)
+            box_draw(x - 8, y - 5, 142, 28, 255, 168, 210, -1, Z_BOX);
+        font_draw(poem_word(poem_slot[i]), -1, x, y, Z_TEXT, 35, 25, 30);
+    }
+}
+
 void vm_update(void)
 {
     playtime++;
@@ -1038,6 +1142,34 @@ void vm_update(void)
             }
         }
         break;
+
+    case S_POEM:
+        if (pressed & PAD_LEFT && (poem_cur & 1))
+            poem_cur--;
+        if (pressed & PAD_RIGHT && !(poem_cur & 1) && poem_cur + 1 < POEM_SLOTS)
+            poem_cur++;
+        if (pressed & PAD_UP && poem_cur >= 2)
+            poem_cur -= 2;
+        if (pressed & PAD_DOWN && poem_cur + 2 < POEM_SLOTS)
+            poem_cur += 2;
+        if (confirm) {
+            int w = poem_slot[poem_cur];
+            poem_s += poem_appeal(w, 0);
+            poem_n += poem_appeal(w, 1);
+            poem_y += poem_appeal(w, 2);
+            poem_picks++;
+            if (poem_picks >= POEM_PICKS) {
+                flags[32] = poem_s > 255 ? 255 : (u_char)poem_s;
+                flags[33] = poem_n > 255 ? 255 : (u_char)poem_n;
+                flags[34] = poem_y > 255 ? 255 : (u_char)poem_y;
+                flags[35] = (poem_s >= poem_n && poem_s >= poem_y) ? 0 :
+                            (poem_n >= poem_y ? 1 : 2);
+                state = S_RUN;
+            } else {
+                poem_slot[poem_cur] = poem_new_word();
+            }
+        }
+        return;
 
     case S_END:
         return;
@@ -1278,6 +1410,9 @@ void vm_render(void)
                             BOX_X + BOX_W - 22, BOX_Y + BOX_H - 22,
                             Z_TEXT, 230, 230, 245);
     }
+
+    if (state == S_POEM)
+        poem_draw();
 
     /* Эффекты идут ДО затемнения: иначе fade out гасил бы картинку, а
        вспышка и тонирование продолжали светиться поверх черноты. */

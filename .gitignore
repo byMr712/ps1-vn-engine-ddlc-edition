@@ -29,3 +29,7 @@ ui/
 
 # MIDI-аранжировки DDLC (локально)
 music/ddlc_*.mid
+
+# слова мини-игры DDLC (не для публикации)
+poemwords.txt
+ui/
