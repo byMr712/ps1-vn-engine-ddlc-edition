@@ -1450,6 +1450,24 @@ static void note_draw(void)
     box_draw(0, 4, SCR_W, h, 0, 0, 0, 0, Z_DEBUG);
 }
 
+static char glitch_buf[512];
+
+static const char *glitch_text(const char *s)
+{
+    int i, n = 0;
+    while (s[n] && n < (int)sizeof(glitch_buf) - 1) n++;
+    memcpy(glitch_buf, s, n);
+    glitch_buf[n] = 0;
+    for (i = 0; i < n; i++) {
+        glitch_seed ^= glitch_seed << 13;
+        glitch_seed ^= glitch_seed >> 17;
+        glitch_seed ^= glitch_seed << 5;
+        if ((glitch_seed & 7) == 0 && glitch_buf[i] != ' ' && glitch_buf[i] != '\n')
+            glitch_buf[i] = "#@%&*?!"[(glitch_seed >> 8) % 7];
+    }
+    return glitch_buf;
+}
+
 void vm_render(void)
 {
     int i;
@@ -1584,10 +1602,14 @@ void vm_render(void)
                       cfg_name_r, cfg_name_g, cfg_name_b);
         }
 
-        if (cfg_text_shadow)
-            font_draw(cur_text, text_shown, TXT_X + 1, TXT_Y + 1, Z_TEXT, 30, 10, 20);
-        font_draw(cur_text, text_shown, TXT_X, TXT_Y, Z_TEXT,
-                  cfg_text_r, cfg_text_g, cfg_text_b);
+        {
+            const char *shown = cur_text;
+            if (glitch_left > 0) shown = glitch_text(cur_text);
+            if (cfg_text_shadow)
+                font_draw(shown, text_shown, TXT_X + 1, TXT_Y + 1, Z_TEXT, 30, 10, 20);
+            font_draw(shown, text_shown, TXT_X, TXT_Y, Z_TEXT,
+                      cfg_text_r, cfg_text_g, cfg_text_b);
+        }
 
         /* Маркер «жду нажатия»: значок кнопки вместо квадрата.
            Сдвиг на 5 вместо 4 — смена каждые 32 кадра, ~0.9 Гц: спокойное

@@ -463,7 +463,7 @@ class Converter:
         elif "glitch" in n:
             # Глитч-переходы оригинала: тряска + полосы.
             self.line("shake 0.25s")
-            self.line("glitch 20")
+            self.line("glitch 45")
         elif n.startswith("flash"):
             self.line("flash 8")
         elif n.startswith("dissolve") or n.startswith("wipe") or n == "fade":
