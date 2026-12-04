@@ -1340,6 +1340,9 @@ void vm_update(void)
 
 /* Вспышка и тонирование — по одному прямоугольнику поверх картинки.
    Рисуются под текстом, чтобы реплику не заливало цветом. */
+static int   glitch_left;
+static u_int glitch_seed;
+
 static void fx_draw(void)
 {
     if (glitch_left > 0) {
