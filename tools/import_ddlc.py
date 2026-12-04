@@ -213,8 +213,11 @@ def emit_share(conv, chapter, label, successor):
         conv.line(f'  "{title}" -> {label}_{girl}')
     conv.line("endchoice")
 
-    for girl, flag in (("s", 36), ("n", 37), ("y", 38)):
+    for gi, (girl, flag) in enumerate((("s", 36), ("n", 37), ("y", 38))):
+        seen = 50 + (chapter - 1) * 4 + gi + 1
         conv.line(f"@{label}_{girl}")
+        conv.line(f"if {seen} 1 goto {label}_{girl}_seen")
+        conv.line(f"set {seen} 1")
         conv.line(f"if {flag} 0 goto {label}_{girl}_bad")
         conv.line(f"if {flag} 2 goto {label}_{girl}_good")
         conv.line(f"goto {label}_{girl}_med")
@@ -223,12 +226,23 @@ def emit_share(conv, chapter, label, successor):
             scene(f"ch{chapter}_{girl}_{scene_name}")
             scene(f"ch{chapter}_{girl}_end")
             conv.line(f"goto {label}_after")
+        conv.line(f"@{label}_{girl}_seen")
+        conv.line("name")
+        conv.line(" I already showed my poem to her.")
+        conv.line(f"goto {label}")
 
+    mon = 50 + (chapter - 1) * 4 + 4
     conv.line(f"@{label}_m")
+    conv.line(f"if {mon} 1 goto {label}_m_seen")
+    conv.line(f"set {mon} 1")
     if not scene(f"ch{chapter}_m_start"):
         scene(f"ch{chapter}_m_end")
     scene(f"ch{chapter}_m_end")
     conv.line(f"goto {label}_after")
+    conv.line(f"@{label}_m_seen")
+    conv.line("name")
+    conv.line(" I already showed my poem to her.")
+    conv.line(f"goto {label}")
     # Три показа за главу: счётчик на двух флагах (45/46, 47/48, 49/50).
     f1 = 45 + 2 * (chapter - 1)
     f2 = f1 + 1
