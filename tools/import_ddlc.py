@@ -272,6 +272,7 @@ class Converter:
 
     def text_line(self, msg):
         clean = re.sub(r"\{[^}]*\}", "", msg)
+        clean = clean.replace('\\"', '"').replace("\\'", "'")
         clean = clean.replace("[player]", PLAYER_NAME)
         clean = clean.replace("%", "%%")
         self.line(" " + clean)
