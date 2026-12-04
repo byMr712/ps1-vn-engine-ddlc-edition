@@ -18,6 +18,7 @@ typedef struct {
     u_char text_speed;    /* 0 медленно, 1 обычно, 2 быстро */
     u_char music_vol;     /* 0..10 */
     u_char sfx_vol;       /* 0..10 */
+    u_char fm_flags;      /* биты 40..43: удалённые .chr */
 } VN_SETTINGS;
 
 #define SET_MAGIC  1
@@ -45,6 +46,8 @@ static void apply_sfx(void)   { seq_set_se_volume(sfx_raw()); }
 
 void settings_load(void)
 {
+    int i;
+
     cfg.magic = 0;
     cfg.text_speed = 1;
     cfg.music_vol = 8;
@@ -59,9 +62,14 @@ void settings_load(void)
         cfg.magic = SET_MAGIC;
     }
 
+    for (i = 0; i < 4; i++)
+        vm_set_flag(40 + i, (cfg.fm_flags >> i) & 1);
+
     apply_music();
     apply_sfx();
 }
+
+void settings_save(void) { settings_store(); }
 
 int settings_text_q8(void) { return text_q8[cfg.text_speed]; }
 int settings_sfx_vol(void) { return sfx_raw(); }
@@ -85,6 +93,10 @@ int settings_active(void) { return on; }
 
 static void settings_store(void)
 {
+    int i;
+    cfg.fm_flags = 0;
+    for (i = 0; i < 4; i++)
+        if (vm_get_flag(40 + i)) cfg.fm_flags |= (u_char)(1 << i);
     cfg.magic = SET_MAGIC;
     card_save_meta(0, card_file_name(), &cfg, sizeof(cfg));
 }

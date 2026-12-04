@@ -170,6 +170,7 @@ void      settings_update(u_int pressed);
 void      settings_draw(void);
 int       settings_text_q8(void);
 int       settings_sfx_vol(void);
+void      settings_save(void);
 
 /* ---- gamecfg.c: оформление меню из DATA/SYS/GAME.CFG ---- */
 extern int cfg_menu_align, cfg_menu_x, cfg_menu_y, cfg_menu_step;
@@ -192,6 +193,8 @@ extern int cfg_chsel_r, cfg_chsel_g, cfg_chsel_b;
 extern int cfg_choff_r, cfg_choff_g, cfg_choff_b;
 void      gamecfg_load(void);
 void      ui_se(int select);
+int       vm_get_flag(int i);
+void      vm_set_flag(int i, int v);
 
 
 /* Причина последнего отказа карты */

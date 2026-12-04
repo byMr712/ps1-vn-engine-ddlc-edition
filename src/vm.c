@@ -929,6 +929,9 @@ static void fx_tick(void)
 }
 
 /* Звук интерфейса: 1 — выбор, 0 — наведение. */
+int  vm_get_flag(int i) { return (i >= 0 && i < MAX_FLAGS) ? flags[i] : 0; }
+void vm_set_flag(int i, int v) { if (i >= 0 && i < MAX_FLAGS) flags[i] = (u_char)v; }
+
 void ui_se(int select)
 {
     int idx = select ? cfg_sfx_select : cfg_sfx_hover;
@@ -964,6 +967,7 @@ static void fm_update(u_int pressed)
                 flags[FM_FLAG_BASE + fm_sel] = 1;
                 sprintf(fm_msg, "%s deleted.", fm_name[fm_sel]);
                 fm_msg_t = playtime;
+                settings_save();
             }
             fm_mode = 0;
         }
