@@ -161,11 +161,10 @@ def load_poem_words(game_dir):
 
 
 def emit_poem(conv, words, label, successor):
-    """Мини-игра стихов: 20 раундов по 4 слова, как выбор в движке.
+    """Мини-игра стихов: 10 слов на экране, 20 выборов, симпатии.
 
-    Оригинал показывает 10 слов на странице и считает симпатии; здесь
-    слова выбираются через экран выборов, а счёт симпатий не ведётся —
-    ветки сюжета от него не зависят (см. docs/ddlc.md).
+    Экран рисует движок (опкод poem), музыка гаснет на входе, как в
+    оригинале (stop music fadeout 2.0).
     """
     if not words:
         conv.line("goto " + successor if successor else "end")
@@ -174,6 +173,7 @@ def emit_poem(conv, words, label, successor):
     conv.poem_count = getattr(conv, "poem_count", 0) + 1
     conv.line(f'chapter "Poem {conv.poem_count}"')
     conv.line("@" + label)
+    conv.line("bgm fadeout 120")      # stop music fadeout 2.0, как в оригинале
     for i in range(4):
         conv.line(f"char {i} hide")
     if conv.bg("poem"):
