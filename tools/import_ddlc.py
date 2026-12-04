@@ -183,7 +183,7 @@ def emit_poem(conv, words, label, successor):
     conv.line("goto " + successor if successor else "end")
 
 
-def emit_share(conv, chapter, label, successor):
+def emit_share(conv, chapter, label, successor, act2=False):
     """Показ стиха: выбор девушки и сцена по уровню симпатии.
 
     Уровни уже посчитаны мини-игрой: флаги 36/37/38 (0 плохо, 1 средне,
@@ -207,14 +207,16 @@ def emit_share(conv, chapter, label, successor):
         conv.line("fade in 0.4s")
     conv.line("name")
     conv.line(" Who should I show my poem to?")
+    options = (("n", "Natsuki"), ("y", "Yuri"), ("m", "Monika")) if act2 \
+        else (("s", "Sayori"), ("n", "Natsuki"), ("y", "Yuri"), ("m", "Monika"))
     conv.line("choice")
-    for girl, title in (("s", "Sayori"), ("n", "Natsuki"),
-                        ("y", "Yuri"), ("m", "Monika")):
+    for girl, title in options:
         conv.line(f'  "{title}" -> {label}_{girl}')
     conv.line("endchoice")
 
-    for gi, (girl, flag) in enumerate((("s", 36), ("n", 37), ("y", 38))):
-        seen = 50 + (chapter - 1) * 4 + gi + 1
+    girls = (("n", 37), ("y", 38)) if act2 else (("s", 36), ("n", 37), ("y", 38))
+    for gi, (girl, flag) in enumerate(girls):
+        seen = (63 if act2 else 51) + (chapter - (17 if act2 else 1)) * 4 + gi
         conv.line(f"@{label}_{girl}")
         conv.line(f"if {seen} 1 goto {label}_{girl}_seen")
         conv.line(f"set {seen} 1")
@@ -231,7 +233,7 @@ def emit_share(conv, chapter, label, successor):
         conv.line(" I already showed my poem to her.")
         conv.line(f"goto {label}")
 
-    mon = 50 + (chapter - 1) * 4 + 4
+    mon = (63 if act2 else 51) + (chapter - (17 if act2 else 1)) * 4 + 3
     conv.line(f"@{label}_m")
     conv.line(f"if {mon} 1 goto {label}_m_seen")
     conv.line(f"set {mon} 1")
@@ -244,8 +246,12 @@ def emit_share(conv, chapter, label, successor):
     conv.line(" I already showed my poem to her.")
     conv.line(f"goto {label}")
     # Три показа за главу: счётчик на двух флагах (45/46, 47/48, 49/50).
-    f1 = 45 + 2 * (chapter - 1)
-    f2 = f1 + 1
+    if act2:
+        f1 = 78 + 2 * (chapter - 21)
+        f2 = f1 + 1
+    else:
+        f1 = 45 + 2 * (chapter - 1)
+        f2 = f1 + 1
     conv.line(f"@{label}_after")
     conv.line(f"if {f2} 1 goto {label}_done")
     conv.line(f"if {f1} 1 goto {label}_round3")
@@ -878,7 +884,10 @@ def main():
                 ch = int(label[5:])
             except ValueError:
                 ch = 1
-            emit_share(conv, ch, label, succ)
+            if ch >= 4:
+                emit_share(conv, ch + 17, label, succ, act2=True)
+            else:
+                emit_share(conv, ch, label, succ)
             continue
         if label.startswith("poem"):
             succ = chain[n + 1] if n + 1 < len(chain) else ""

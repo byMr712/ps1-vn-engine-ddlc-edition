@@ -19,12 +19,15 @@ ch10_main
 ch20_from_ch10
 poem
 ch21_main
+share4
 ch21_end
 poem
 ch22_main
+share5
 ch22_end
 poem
 ch23_main
+share6
 ch23_end
 ch30_main
 ch30_end
