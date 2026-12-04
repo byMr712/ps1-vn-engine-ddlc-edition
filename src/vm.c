@@ -1178,7 +1178,7 @@ void vm_render(void)
         /* Нижний пункт всегда на одной высоте: при трёх пунктах список
            начинается со 150, четвёртый поднимает его, а не уводит за
            нижний край экрана. */
-        int y = 124;
+        int y = 128;
         if (menu_title) {
             int tw = font_strwidth(menu_title);
             font_draw(menu_title, -1, (SCR_W - tw) / 2, 60, Z_TEXT, 255, 220, 140);
@@ -1186,14 +1186,14 @@ void vm_render(void)
         for (i = 0; i < menu_count; i++) {
             const char *it = menu_item[i];
             int iw = font_strwidth(it);
-            int ix = (SCR_W - iw) / 2;
+            int ix = 8;
             int sel = (i == menu_sel);
             if (sel)
-                box_draw(ix - 18, y + 5, 8, 8, 233, 105, 150, 0, Z_BOX);
+                box_draw(2, y + 5, 8, 8, 233, 105, 150, 0, Z_BOX);
             font_draw(it, -1, ix + 1, y + 1, Z_TEXT, 40, 20, 30);
             font_draw(it, -1, ix, y, Z_TEXT,
                       sel ? 255 : 250, sel ? 200 : 250, sel ? 220 : 250);
-            y += 26;
+            y += 24;
         }
         fade_draw(fade_level);
         if (gal_on) gal_draw();

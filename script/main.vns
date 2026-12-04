@@ -7,8 +7,9 @@
 # Документация: docs/scenario.md (menu) и docs/settings.md.
 
 @boot
-splash 2
-DDLC - демо главного экрана
+splash 4
+Эта игра не предназначена для детей
+или людей с повышенной чувствительностью.
 endsplash
 
 @title
