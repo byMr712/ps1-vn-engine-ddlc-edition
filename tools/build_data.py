@@ -1151,7 +1151,10 @@ class Compiler:
                     bytes([len(opts)])
                 for txt, lbl in opts:
                     self.code += struct.pack("<I", self.s(txt))
-                    if lbl == "gallery":
+                    if lbl == "settings":
+                        # Третье особое слово: открыть экран настроек.
+                        self.code += struct.pack("<I", 0xFFFFFFFD)
+                    elif lbl == "gallery":
                         # Второе особое слово: открыть галерею.
                         self.code += struct.pack("<I", 0xFFFFFFFE)
                     elif lbl == "load":

@@ -28,7 +28,8 @@ enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU };
 /* Скорость печати в 1/256 символа за кадр: целыми символами медленнее
    одного за кадр (60 симв/с) не сделать, а в новеллах читают заметно
    спокойнее. 128 = полсимвола за кадр = ~30 симв/с. */
-#define TYPE_SPEED_Q8 128
+/* Скорость печати теперь настраивается: значение в Q8 берётся
+   из экрана настроек (settings.c). */
 
 static const u_char *code;
 static const char   *strs;
@@ -765,7 +766,7 @@ static void vm_step(void)
         case OP_SE:
             /* Номер сэмпла в банке. Играет на голосах, свободных от
                музыки, поэтому ноту не обрывает. */
-            seq_play_se(rd8(pc + 1), -1);
+            seq_play_se(rd8(pc + 1), settings_sfx_vol());
             pc += 2;
             break;
 
@@ -935,6 +936,12 @@ void vm_update(void)
         return;
     }
 
+    /* Экран настроек забирает ввод так же, как галерея и сохранения. */
+    if (settings_active()) {
+        settings_update(pressed);
+        return;
+    }
+
     if (menu_on) {
         menu_update(pressed);
         return;
@@ -953,7 +960,7 @@ void vm_update(void)
 
     case S_TEXT:
         if (text_shown < text_total) {
-            text_accum += TYPE_SPEED_Q8;
+            text_accum += settings_text_q8();
             text_shown += text_accum >> 8;      /* целые символы наружу */
             text_accum &= 0xFF;                 /* дробный остаток копится */
             if (text_shown > text_total) text_shown = text_total;
@@ -1021,6 +1028,8 @@ void vm_update(void)
                 menu_open(2);
             } else if (menu_target[menu_sel] == 0xFFFFFFFEu) {
                 gal_open();
+            } else if (menu_target[menu_sel] == 0xFFFFFFFDu) {
+                settings_open();
             } else {
                 state = S_RUN;
                 vm_goto(menu_target[menu_sel]);
@@ -1169,7 +1178,7 @@ void vm_render(void)
         /* Нижний пункт всегда на одной высоте: при трёх пунктах список
            начинается со 150, четвёртый поднимает его, а не уводит за
            нижний край экрана. */
-        int y = 228 - menu_count * 26;
+        int y = 124;
         if (menu_title) {
             int tw = font_strwidth(menu_title);
             font_draw(menu_title, -1, (SCR_W - tw) / 2, 60, Z_TEXT, 255, 220, 140);
@@ -1179,16 +1188,16 @@ void vm_render(void)
             int iw = font_strwidth(it);
             int ix = (SCR_W - iw) / 2;
             int sel = (i == menu_sel);
-            if (sel) {
-                box_draw(ix - 14, y - 3, iw + 28, 22, 40, 50, 90, 0, Z_BOX);
-                font_draw(">", -1, ix - 12, y, Z_TEXT, 255, 220, 120);
-            }
+            if (sel)
+                box_draw(ix - 18, y + 5, 8, 8, 233, 105, 150, 0, Z_BOX);
+            font_draw(it, -1, ix + 1, y + 1, Z_TEXT, 40, 20, 30);
             font_draw(it, -1, ix, y, Z_TEXT,
-                      sel ? 255 : 150, sel ? 235 : 150, sel ? 120 : 150);
+                      sel ? 255 : 250, sel ? 200 : 250, sel ? 220 : 250);
             y += 26;
         }
         fade_draw(fade_level);
         if (gal_on) gal_draw();
+        if (settings_active()) settings_draw();
         if (menu_on) menu_draw();      /* загрузка с титульного экрана */
         note_draw();                   /* «gallery is empty» и т.п. */
 #if !VN_RELEASE
@@ -1214,8 +1223,8 @@ void vm_render(void)
            остаётся на четверть вместо половины. Так текст читается на любой
            картинке, и при этом не нужна тень под буквами — с мягким
            шрифтом она давала грязный ореол, а не подсветку контура. */
-        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H, 10, 12, 40, 0, Z_BOX);
-        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H, 10, 12, 40, 0, Z_BOX);
+        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H, 24, 24, 30, 0, Z_BOX);
+        box_draw(BOX_X, BOX_Y, BOX_W, BOX_H, 24, 24, 30, 0, Z_BOX);
 
         if (cur_name) {
             /* Ширина плашки по самому имени: раньше было зашито 110 px,
@@ -1223,12 +1232,12 @@ void vm_render(void)
             int nw = font_strwidth(cur_name) + 24;
             if (nw < 60) nw = 60;
             if (nw > BOX_W - 8) nw = BOX_W - 8;
-            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24, 20, 24, 70, 0, Z_BOX);
-            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24, 20, 24, 70, 0, Z_BOX);
-            font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT, 255, 210, 120);
+            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24, 60, 60, 70, 0, Z_BOX);
+            box_draw(BOX_X + 4, NAME_Y - 4, nw, 24, 60, 60, 70, 0, Z_BOX);
+            font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT, 255, 180, 210);
         }
 
-        font_draw(cur_text, text_shown, TXT_X, TXT_Y, Z_TEXT, 240, 240, 240);
+        font_draw(cur_text, text_shown, TXT_X, TXT_Y, Z_TEXT, 255, 255, 255);
 
         /* Маркер «жду нажатия»: значок кнопки вместо квадрата.
            Сдвиг на 5 вместо 4 — смена каждые 32 кадра, ~0.9 Гц: спокойное

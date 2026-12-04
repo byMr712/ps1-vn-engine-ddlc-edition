@@ -140,6 +140,19 @@ int       card_slot_count(void);
 /* Глобальные данные, не привязанные к слоту: признаки галереи */
 int       card_save_extra(int chan, const char *name, const void *data, int len);
 int       card_load_extra(int chan, const char *name, void *data, int len);
+/* Кадр настроек: отдельный от галереи, но в том же файле на карте. */
+int       card_save_meta(int chan, const char *name, const void *data, int len);
+int       card_load_meta(int chan, const char *name, void *data, int len);
+
+/* ---- settings.c: экран настроек ---- */
+void      settings_load(void);
+void      settings_open(void);
+int       settings_active(void);
+void      settings_update(u_int pressed);
+void      settings_draw(void);
+int       settings_text_q8(void);
+int       settings_sfx_vol(void);
+
 
 /* Причина последнего отказа карты */
 enum { CARD_ERR_NONE = 0, CARD_ERR_NOHDR, CARD_ERR_NOSPACE, CARD_ERR_READ,
@@ -242,6 +255,7 @@ void      seq_fade_in(int frames);           /* из тишины к рабоч�
 int       seq_base_volume(void);             /* заданная bgm volume */
 /* Короткий звук из банка: играет на голосах, свободных от музыки. */
 void      seq_play_se(int vag, int vol);
+void      seq_set_se_volume(int v);
 /* Рабочая громкость музыки: к ней возвращается fade in ... music.
    Значение совпадает с начальным master_vol в src/seq.c. */
 #define SEQ_VOL_NORMAL 90

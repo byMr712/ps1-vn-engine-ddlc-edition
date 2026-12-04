@@ -52,6 +52,7 @@ static int64_t delta_fp;
 static int64_t ticks_per_frame_fp;
 static u_char running_status;
 static int master_vol = 90;
+static int se_base = 100;   /* громкость эффектов, отдельно от музыки */
 static int fade_target = 90;
 static int fade_frames;
 static int fade_stop;
@@ -378,7 +379,7 @@ void seq_play_se(int vag, int vol)
     if (vol > 127) vol = 127;
     /* От рабочей громкости, а не от текущей: во время затухания музыки
        (и после него, когда она равна нулю) эффекты иначе пропадали бы. */
-    l = r = vol * base_vol / 127 * 0x3000 / 127;
+    l = r = vol * se_base / 127 * 0x3000 / 127;
     if (l > 0x3fff) l = r = 0x3fff;
 
     SpuSetKey(0, 1u << v);                  /* глушим прошлый на этом голосе */
@@ -390,6 +391,13 @@ void seq_play_se(int vag, int vol)
     SPU_CH_ADSR1(v) = 0x80FF;
     SPU_CH_ADSR2(v) = 0x09CE;
     SpuSetKey(1, 1u << v);
+}
+
+void seq_set_se_volume(int v)
+{
+    if (v < 0) v = 0;
+    if (v > 127) v = 127;
+    se_base = v;
 }
 
 void seq_stop(void)

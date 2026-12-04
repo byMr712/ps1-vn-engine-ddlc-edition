@@ -115,7 +115,8 @@ int card_last_error(void) { return last_err; }
    три кадра на слот. */
 #define SLOT_FRAMES 3
 #define EXTRA_FRAME (2 + CARD_SLOTS * SLOT_FRAMES)
-#define CARD_BUF    (FRAME * (EXTRA_FRAME + 1))
+#define META_FRAME  (EXTRA_FRAME + 1)
+#define CARD_BUF    (FRAME * (EXTRA_FRAME + 2))
 
 static u_char file_buf[CARD_BUF]   __attribute__((aligned(4)));
 static u_char verify_buf[CARD_BUF] __attribute__((aligned(4)));
@@ -317,5 +318,34 @@ int card_load_extra(int chan, const char *name, void *data, int len)
     if (len > FRAME) return -1;
     if (card_fetch(chan, name) != FETCH_OK) return -1;
     memcpy(data, file_buf + FRAME * EXTRA_FRAME, len);
+    return 0;
+}
+
+/* Настройки — отдельный кадр того же файла. В менеджере карты игра
+   остаётся одной записью, а настройки переживают смену слота. */
+int card_save_meta(int chan, const char *name, const void *data, int len)
+{
+    int fd;
+
+    if (len > FRAME) {
+        last_err = CARD_ERR_TOOBIG;
+        return -1;
+    }
+
+    fd = card_prepare(chan, name);
+    if (fd == -2)
+        return -1;
+
+    memset(file_buf + FRAME * META_FRAME, 0, FRAME);
+    memcpy(file_buf + FRAME * META_FRAME, data, len);
+
+    return card_commit(chan, name, fd);
+}
+
+int card_load_meta(int chan, const char *name, void *data, int len)
+{
+    if (len > FRAME) return -1;
+    if (card_fetch(chan, name) != FETCH_OK) return -1;
+    memcpy(data, file_buf + FRAME * META_FRAME, len);
     return 0;
 }
