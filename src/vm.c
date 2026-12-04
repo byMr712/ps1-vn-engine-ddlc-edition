@@ -326,7 +326,7 @@ static void menu_draw(void)
     box_draw(24, 40, 272, 116, 8, 10, 34, 0, Z_BOX);
     box_draw(24, 40, 272, 116, 8, 10, 34, 0, Z_BOX);
 
-    font_draw(menu_on == 1 ? "СОХРАНЕНИЕ" : "ЗАГРУЗКА",
+    font_draw(menu_on == 1 ? "SAVE" : "LOAD",
               -1, 36, 44, Z_TEXT, 255, 220, 120);
 
     for (i = 0; i < n; i++) {
@@ -337,7 +337,7 @@ static void menu_draw(void)
             sprintf(line, "%d. %s  %d:%02d", i + 1, menu_slots[i].title,
                     (int)(sec / 60), (int)(sec % 60));
         } else {
-            sprintf(line, "%d. пусто", i + 1);
+            sprintf(line, "%d. EMPTY", i + 1);
         }
 
         font_draw(line, -1, 40, y, Z_TEXT,

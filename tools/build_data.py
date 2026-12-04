@@ -102,7 +102,7 @@ def out_path(subdir, name):
 # через переменную окружения VN_FONT.
 TTF = os.environ.get("VN_FONT",
                      "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
-FONT_PX = 13
+FONT_PX = 14
 
 # ---------------------------------------------------------------- VRAM
 # Кадровые буферы занимают (0,0)-(319,479). Всё остальное — текстуры.
@@ -246,7 +246,10 @@ def build_font():
     for y in range(H):
         for x in range(W):
             v = px[x, y]
-            idx[y][x] = 0 if v < 24 else max(1, min(15, v * 15 // 255))
+            # Без сглаживания: на PS1 полутона не смешиваются с фоном, а
+            # рисуются серой каймой, и текст выглядит «рябым». Порог даёт
+            # чистые белые буквы без серых краёв.
+            idx[y][x] = 0 if v < 110 else 15
 
     palette = [(0, 0, 0, 0)]
     for i in range(1, 16):

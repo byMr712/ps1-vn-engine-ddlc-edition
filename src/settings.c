@@ -29,7 +29,7 @@ static int on;
 static int pick;
 
 static const char *row_name[SET_ROWS] = {
-    "СКОРОСТЬ ТЕКСТА", "МУЗЫКА", "ЗВУКИ", "НАЗАД"
+    "TEXT SPEED", "MUSIC", "SOUND", "BACK"
 };
 
 /* Кегль не настраивается: у движка один шрифт, меняется только скорость
@@ -143,7 +143,7 @@ void settings_draw(void)
        и текст двух экранов сливался. */
     box_draw(0, 0, SCR_W, SCR_H, 24, 24, 30, -1, 1);
 
-    font_draw("НАСТРОЙКИ", -1, (SCR_W - font_strwidth("НАСТРОЙКИ")) / 2,
+    font_draw("SETTINGS", -1, (SCR_W - font_strwidth("SETTINGS")) / 2,
               50, 0, 255, 150, 190);
 
     y = 84;
@@ -158,7 +158,7 @@ void settings_draw(void)
                   sel ? 255 : 220, sel ? 200 : 220, sel ? 220 : 220);
 
         if (i == 0) {
-            static const char *sp[3] = { "МЕДЛЕННО", "ОБЫЧНО", "БЫСТРО" };
+            static const char *sp[3] = { "SLOW", "NORMAL", "FAST" };
             const char *v = sp[cfg.text_speed];
             font_draw(v, -1, SCR_W - 40 - font_strwidth(v), y, 0,
                       255, 190, 210);
@@ -170,5 +170,5 @@ void settings_draw(void)
         y += 26;
     }
 
-    font_draw("ВЛЕВО/ВПРАВО - ИЗМЕНИТЬ", -1, 44, 184, 0, 200, 200, 200);
+    font_draw("LEFT/RIGHT - CHANGE", -1, 44, 184, 0, 200, 200, 200);
 }
