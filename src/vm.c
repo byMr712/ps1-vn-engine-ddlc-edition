@@ -1342,6 +1342,22 @@ void vm_update(void)
    Рисуются под текстом, чтобы реплику не заливало цветом. */
 static void fx_draw(void)
 {
+    if (glitch_left > 0) {
+        int k;
+        glitch_left--;
+        for (k = 0; k < 4; k++) {
+            int y, h;
+            glitch_seed ^= glitch_seed << 13;
+            glitch_seed ^= glitch_seed >> 17;
+            glitch_seed ^= glitch_seed << 5;
+            y = (int)(glitch_seed % (u_int)SCR_H);
+            h = 1 + (int)((glitch_seed >> 8) % 3);
+            box_draw(0, y, SCR_W, h,
+                     (k & 1) ? 255 : 20, (k & 1) ? 80 : 20,
+                     (k & 1) ? 140 : 40, 0, Z_BOX + 1);
+        }
+    }
+
     if (tint_on)
         box_draw(0, 0, SCR_W, SCR_H, tint_r, tint_g, tint_b, 0, Z_BOX + 1);
 

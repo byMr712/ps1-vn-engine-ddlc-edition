@@ -892,7 +892,7 @@ class Compiler:
                 self.code += bytes([OPS["NAME"]]) + struct.pack("<I", self.s(arg))
             elif cmd == "clear":
                 self.code += bytes([OPS["CLEARBOX"]])
-            elif cmd in ("shake", "flash", "tint", "slide"):
+            elif cmd in ("shake", "flash", "tint", "slide", "glitch"):
                 # Все экранные эффекты живут в одном опкоде с подкомандой:
                 # так не плодятся номера, а размер остаётся постоянным.
                 #   shake 0.5s [сила]      тряска всего экрана
@@ -913,6 +913,9 @@ class Compiler:
                     power = int(p[1]) if len(p) > 1 else 3
                     self.code += bytes([OPS["FX"], 0, power & 255,
                                         frames, 0, 0])
+                elif cmd == "glitch":
+                    frames = dur(p[0] if p else None, 20)
+                    self.code += bytes([OPS["FX"], 4, frames, 0, 0, 0])
                 elif cmd == "flash":
                     frames = dur(p[0] if p else None, 8)
                     col = {"white": (255, 255, 255), "red": (255, 60, 60),
