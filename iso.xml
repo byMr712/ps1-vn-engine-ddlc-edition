@@ -22,19 +22,109 @@
 					<file name="CH00.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH00.VNS" />
 					<file name="CH01.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH01.VNS" />
 					<file name="CH02.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH02.VNS" />
+					<file name="CH03.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH03.VNS" />
+					<file name="CH04.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH04.VNS" />
+					<file name="CH05.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH05.VNS" />
+					<file name="CH06.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH06.VNS" />
+					<file name="CH07.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH07.VNS" />
+					<file name="CH08.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH08.VNS" />
+					<file name="CH09.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH09.VNS" />
+					<file name="CH10.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH10.VNS" />
+					<file name="CH11.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH11.VNS" />
+					<file name="CH12.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH12.VNS" />
+					<file name="CH13.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH13.VNS" />
+					<file name="CH14.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH14.VNS" />
+					<file name="CH15.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH15.VNS" />
+					<file name="CH16.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH16.VNS" />
+					<file name="CH17.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH17.VNS" />
+					<file name="CH18.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH18.VNS" />
+					<file name="CH19.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH19.VNS" />
+					<file name="CH20.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH20.VNS" />
+					<file name="CH21.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH21.VNS" />
+					<file name="CH22.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH22.VNS" />
+					<file name="CH23.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH23.VNS" />
+					<file name="CH24.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH24.VNS" />
+					<file name="CH25.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH25.VNS" />
+					<file name="CH26.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH26.VNS" />
+					<file name="CH27.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH27.VNS" />
+					<file name="CH28.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH28.VNS" />
+					<file name="CH29.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH29.VNS" />
+					<file name="CH30.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH30.VNS" />
+					<file name="CH31.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH31.VNS" />
+					<file name="CH32.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH32.VNS" />
+					<file name="CH33.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH33.VNS" />
+					<file name="CH34.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH34.VNS" />
+					<file name="CH35.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH35.VNS" />
+					<file name="CH36.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH36.VNS" />
+					<file name="CH37.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH37.VNS" />
+					<file name="CH38.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH38.VNS" />
 					<file name="CHAPS.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CHAPS.BIN" />
 					<file name="GAL.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/GAL.BIN" />
+					<file name="RU00.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU00.VNS" />
+					<file name="RU01.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU01.VNS" />
+					<file name="RU02.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU02.VNS" />
+					<file name="RU03.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU03.VNS" />
+					<file name="RU04.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU04.VNS" />
+					<file name="RU05.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU05.VNS" />
+					<file name="RU06.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU06.VNS" />
+					<file name="RU07.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU07.VNS" />
+					<file name="RU08.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU08.VNS" />
+					<file name="RU09.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU09.VNS" />
+					<file name="RU10.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU10.VNS" />
+					<file name="RU11.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU11.VNS" />
+					<file name="RU12.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU12.VNS" />
+					<file name="RU13.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU13.VNS" />
+					<file name="RU14.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU14.VNS" />
+					<file name="RU15.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU15.VNS" />
+					<file name="RU16.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU16.VNS" />
+					<file name="RU17.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU17.VNS" />
+					<file name="RU18.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU18.VNS" />
+					<file name="RU19.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU19.VNS" />
+					<file name="RU20.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU20.VNS" />
+					<file name="RU21.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU21.VNS" />
+					<file name="RU22.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU22.VNS" />
+					<file name="RU23.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU23.VNS" />
+					<file name="RU24.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU24.VNS" />
+					<file name="RU25.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU25.VNS" />
+					<file name="RU26.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU26.VNS" />
+					<file name="RU27.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU27.VNS" />
+					<file name="RU28.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU28.VNS" />
+					<file name="RU29.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU29.VNS" />
+					<file name="RU30.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU30.VNS" />
+					<file name="RU31.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU31.VNS" />
+					<file name="RU32.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU32.VNS" />
+					<file name="RU33.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU33.VNS" />
+					<file name="RU34.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU34.VNS" />
+					<file name="RU35.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU35.VNS" />
+					<file name="RU36.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU36.VNS" />
+					<file name="RU37.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU37.VNS" />
+					<file name="RU38.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU38.VNS" />
+					<file name="RU39.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU39.VNS" />
+					<file name="RU40.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU40.VNS" />
+					<file name="RU41.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU41.VNS" />
+					<file name="RU42.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU42.VNS" />
 				</dir>
 				<dir name="BGM">
 					<file name="BANK.VAB" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/BANK.VAB" />
-					<file name="M000.SEQ" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/M000.SEQ" />
+					<file name="MUSIC.VAG" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/MUSIC.VAG" />
+					<file name="MVAG.IDX" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/MVAG.IDX" />
 				</dir>
 				<dir name="SYS">
 					<file name="FONT.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/FONT.TIM" />
 					<file name="FONT.WID" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/FONT.WID" />
 					<file name="GAME.CFG" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/GAME.CFG" />
 					<file name="NAMES.DBG" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/NAMES.DBG" />
+					<file name="POEM.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/POEM.BIN" />
+					<file name="POEM_RU.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/POEM_RU.BIN" />
 					<file name="SAVEHDR.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/SAVEHDR.BIN" />
+					<file name="ST0.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/ST0.TIM" />
+					<file name="ST1.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/ST1.TIM" />
+					<file name="ST2.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/ST2.TIM" />
+					<file name="ST3.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/ST3.TIM" />
+					<file name="ST4.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/ST4.TIM" />
+					<file name="ST5.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/ST5.TIM" />
+					<file name="UI0.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/UI0.TIM" />
+					<file name="UI1.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/UI1.TIM" />
 				</dir>
 				<dir name="STR">
 					<file name="V000.STR" type="str" source="${PROJECT_SOURCE_DIR}/video/test.str" />

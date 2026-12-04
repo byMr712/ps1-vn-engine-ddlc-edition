@@ -21,7 +21,8 @@
 
 typedef struct {
     u_int  hash;
-    u_short chunk;
+    u_short chunk;       /* номер главы в EN-сборке */
+    u_short chunk_ru;    /* номер главы в RU-сборке */
     char   title[CHAP_NAME];
 } Chapter;
 
@@ -42,17 +43,6 @@ static u_int rd16(const u_char *p) { return p[0] | (p[1] << 8); }
  * другими главами, старое сохранение отвергается, а не уводит игрока не
  * туда. Во время разработки это будет срабатывать часто, и это правильно.
  */
-static u_int fnv(const u_char *p, int n)
-{
-    u_int h = 2166136261u;
-    int i;
-    for (i = 0; i < n; i++) {
-        h ^= p[i];
-        h *= 16777619u;
-    }
-    return h;
-}
-
 int save_load_chapters(const char *path)
 {
     int len, i;
@@ -75,13 +65,28 @@ int save_load_chapters(const char *path)
 
     for (i = 0; i < chapter_count; i++) {
         const u_char *e = chap_raw + 8 + i * CHAP_ENTRY;
-        chapters[i].hash  = rd32(e);
-        chapters[i].chunk = (u_short)rd16(e + 4);
+        chapters[i].hash     = rd32(e);
+        chapters[i].chunk    = (u_short)rd16(e + 4);
+        chapters[i].chunk_ru = (u_short)rd16(e + 6);
         memcpy(chapters[i].title, e + 8, CHAP_NAME);
         chapters[i].title[CHAP_NAME - 1] = 0;
     }
 
-    build_stamp = fnv(chap_raw, 8 + chapter_count * CHAP_ENTRY);
+    /* Отпечаток считается только по хешам глав, без номеров чанков:
+       EN и RU режут сценарий по-разному, но сохранение должно
+       переноситься между языками. */
+    {
+        int i2;
+        build_stamp = 2166136261u;
+        for (i2 = 0; i2 < chapter_count; i2++) {
+            u_int h = chapters[i2].hash;
+            int k;
+            for (k = 0; k < 4; k++) {
+                build_stamp ^= (h >> (k * 8)) & 0xFF;
+                build_stamp *= 16777619u;
+            }
+        }
+    }
     LOG("save: %d chapters, build %08x\n", chapter_count, build_stamp);
     return 0;
 }
@@ -135,8 +140,9 @@ int save_check(const SaveSlot *s)
         return SAVE_ERR_FORMAT;
     if (s->version != SAVE_VERSION)
         return SAVE_ERR_VERSION;
-    if (s->build != build_stamp)
-        return SAVE_ERR_BUILD;
+    /* Поле build оставлено для диагностики, но не отбраковывает запись:
+       глава хранится хешем, а таблица CHAPS.BIN теперь содержит номера
+       чанков для обоих языков. Старые сохранения остаются рабочими. */
 
     for (i = 0; i < chapter_count; i++)
         if (chapters[i].hash == s->chapter)
@@ -146,11 +152,11 @@ int save_check(const SaveSlot *s)
 }
 
 /* Номер чанка для главы из записи, или -1. */
-int save_chapter_chunk(u_int hash)
+int save_chapter_chunk(u_int hash, int lang)
 {
     int i;
     for (i = 0; i < chapter_count; i++)
         if (chapters[i].hash == hash)
-            return (int)chapters[i].chunk;
+            return (int)(lang ? chapters[i].chunk_ru : chapters[i].chunk);
     return -1;
 }

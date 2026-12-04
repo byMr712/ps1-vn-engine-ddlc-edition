@@ -1,0 +1,46 @@
+# Оригинальный саундтрек DDLC для MUSIC.XA.
+# имя          файл                          начало   конец    петля
+# начало/конец в секундах (0 = от начала / до конца), петля -1 = без петли.
+# Источники лежат в local/ost (каталог в .gitignore: ассеты не публикуются).
+
+t1            local/ost/1.ogg                0       0       22.073
+t2            local/ost/2.ogg                0       0        4.499
+t2g           local/ost/2g.ogg               0       0        0
+t2g3          local/ost/2g2.ogg              0       0        4.492
+t3            local/ost/3.ogg                0       0        4.618
+t3m           local/ost/3.ogg                0       0        4.618
+t3g           local/ost/3g.ogg               0       15.255  -1
+t3g2          local/ost/3.ogg                15.255  0       15.255
+t3g3          local/ost/3g2.ogg              0       0        4.618
+t4            local/ost/4.ogg                0       0       19.451
+t4g           local/ost/4g.ogg               0       0        1.000
+t5            local/ost/5.ogg                0       0        4.444
+t5s           local/ost/5.ogg          0       0        4.444
+t5n           local/ost/5.ogg         0       0        4.444
+t5y           local/ost/5.ogg            0       0        4.444
+t5m           local/ost/5.ogg          0       0        4.444
+t6            local/ost/6.ogg                0       0       10.893
+t6g           local/ost/6g.ogg               0       0       10.893
+t6o           local/ost/6o.ogg               0       0       10.893
+t6r           local/ost/6r.ogg               0       39.817  -1
+t6s           local/ost/6s.ogg               0       0       43.572
+t7            local/ost/7.ogg                0       0        2.291
+t7a           local/ost/7.ogg                4.316   12.453  4.316
+t7g           local/ost/7g.ogg               0       0       31.880
+t8            local/ost/8.ogg                0       0        9.938
+t9            local/ost/9.ogg                0       0        3.172
+t9g           local/ost/9g.ogg               0       0        1.532
+t10           local/ost/10.ogg               0       0        5.861
+t10y          local/ost/10-yuri.ogg          0       0        0
+td            local/ost/d.ogg                0       0       36.782
+m1            local/ost/m1.ogg               0       0        0
+mend          local/ost/monika-end.ogg        0       0        6.424
+ghostmenu     local/ost/ghostmenu.ogg        0       0        0
+g1            local/ost/g1.ogg               0       0        0
+g2            local/ost/g2.ogg               0       0        0
+hb            local/ost/heartbeat.ogg         0       0        0
+credits       local/ost/credits.ogg          0       0        -1
+credits2      local/ost/credits.ogg          50      0        -1
+end-voice     local/ost/end-voice.ogg        0       0        -1
+s_kill_early  local/ost/s_kill_early.ogg     0       0        -1
+monika-start  local/ost/monika-start.ogg     0       0        -1

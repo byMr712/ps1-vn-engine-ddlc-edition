@@ -171,6 +171,10 @@ void      settings_draw(void);
 int       settings_text_q8(void);
 int       settings_sfx_vol(void);
 void      settings_save(void);
+int       settings_lang(void);
+const char *settings_player_name(void);
+void      settings_set_player_name(const char *name);
+int       settings_take_lang_change(void);
 
 /* ---- gamecfg.c: оформление меню из DATA/SYS/GAME.CFG ---- */
 extern int cfg_menu_align, cfg_menu_x, cfg_menu_y, cfg_menu_step;
@@ -248,7 +252,7 @@ const char *save_chapter_title(int i);
 int         save_make(SaveSlot *s, u_int chapter_hash, const u_char *flags,
                       int nflags, u_int playtime);
 int         save_check(const SaveSlot *s);
-int         save_chapter_chunk(u_int hash);
+int         save_chapter_chunk(u_int hash, int lang);
 
 /* Со стороны интерпретатора */
 u_int          vm_chapter(void);
@@ -303,11 +307,57 @@ void      seq_set_se_volume(int v);
    Значение совпадает с начальным master_vol в src/seq.c. */
 #define SEQ_VOL_NORMAL 90
 
+/* ---- music_xa.c: оригинальная музыка из MUSIC.XA ---- */
+int       mx_open(const char *xa, const char *idx);
+int       mx_play(int index, int loop);   /* -1 — трека нет, играй SEQ */
+void      mx_stop(void);
+void      mx_tick(void);                   /* раз в кадр из главного цикла */
+void      mx_pause_load(void);             /* перед чтением с диска */
+void      mx_resume_load(void);            /* после чтения */
+int       mx_playing(void);
+void      mx_set_volume(int v);            /* 0..127 */
+void      mx_fade_to(int v, int frames);
+void      mx_fade_out(int frames);
+void      mx_fade_in(int frames);
+int       mx_base_volume(void);
+
+/* ---- music_vag.c: музыка потоком SPU-ADPCM ---- */
+int       mvag_open(const char *vag, const char *idx);
+int       mvag_play(int index, int loop);
+void      mvag_stop(void);
+void      mvag_tick(void);
+void      mvag_pause_load(void);
+void      mvag_resume_load(void);
+int       mvag_playing(void);
+void      mvag_set_volume(int v);
+void      mvag_fade_to(int v, int frames);
+void      mvag_fade_out(int frames);
+void      mvag_fade_in(int frames);
+int       mvag_base_volume(void);
+
+/* ---- music_cd.c: музыка обычными CD-аудио дорожками ---- */
+int       mcd_open(const char *idx);
+int       mcd_play(int index, int loop);   /* -1 — дорожки нет */
+void      mcd_stop(void);
+void      mcd_tick(void);
+void      mcd_pause_load(void);
+void      mcd_resume_load(void);
+int       mcd_playing(void);
+void      mcd_set_volume(int v);
+void      mcd_fade_to(int v, int frames);
+void      mcd_fade_out(int frames);
+void      mcd_fade_in(int frames);
+int       mcd_base_volume(void);
+
 /* ---- vm.c ---- */
 /* buf/cap — буфер, куда VM грузит главы CH00.VNS, CH01.VNS, ... */
 int       vm_start(u_char *buf, int cap);
 void      vm_update(void);
 void      vm_render(void);
 int       vm_finished(void);
+int       vm_quit_requested(void);
+void      vm_set_language(int l);
+int       vm_language(void);
+void      vm_restart_title(void);
 
 #endif

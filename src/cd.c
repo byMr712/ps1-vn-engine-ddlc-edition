@@ -8,8 +8,9 @@
 #include "vn.h"
 
 /* Статический буфер вместо malloc: на PS1 куча — лишний источник сюрпризов.
-   128 КБ хватает на TIM 320x240 @ 8bpp (~77 КБ). */
-#define TMP_SIZE (128 * 1024)
+   96 КБ хватает на TIM 320x240 @ 8bpp (~77 КБ); остаток отдан под
+   большой буфер чтения музыки. */
+#define TMP_SIZE (96 * 1024)
 static u_long tmpbuf[TMP_SIZE / 4];
 
 /*
@@ -235,6 +236,9 @@ u_long *cd_pak_load(int index, void *dst, int cap, int *size)
 
     /* Чтение всё равно сорвёт идущую реплику — отмечаем это честно, иначе
        счётчик озвучки потом послал бы приводу паузу посреди чужой работы. */
+    mx_pause_load();
+    mcd_pause_load();
+    mvag_pause_load();
     voice_stop();
 
     e = pak_index + 8 + index * 8;
@@ -243,6 +247,9 @@ u_long *cd_pak_load(int index, void *dst, int cap, int *size)
 
     if ((int)((bytes + 2047) / 2048 * 2048) > cap) {
         LOG("cd: pak entry %d too big\n", index);
+        mx_resume_load();
+        mcd_resume_load();
+        mvag_resume_load();
         return NULL;
     }
 
@@ -256,6 +263,9 @@ u_long *cd_pak_load(int index, void *dst, int cap, int *size)
 
         if (cd_wait_read() >= 0) {
             if (size) *size = (int)bytes;
+            mx_resume_load();
+            mcd_resume_load();
+            mvag_resume_load();
             return (u_long *)dst;
         }
         LOG("cd: pak read error on %d, retry %d\n", index, attempt + 1);
@@ -263,6 +273,9 @@ u_long *cd_pak_load(int index, void *dst, int cap, int *size)
     }
 
     cd_err = CD_ERR_READ;
+    mx_resume_load();
+    mcd_resume_load();
+    mvag_resume_load();
     return NULL;
 }
 
@@ -273,15 +286,21 @@ u_long *cd_load_to(const char *path, void *dst, int cap, int *size)
 
     cd_err = CD_ERR_NONE;
 
-    /* Пока идёт реплика, привод занят потоком. Любое чтение оборвёт её на
-       полуслове, поэтому глушим сами — иначе поймали бы это как редкий и
-       необъяснимый обрыв звука. */
+    /* Пока идёт реплика или музыка, привод занят потоком. Любое чтение
+       оборвёт её на полуслове, поэтому глушим сами — иначе поймали бы это
+       как редкий и необъяснимый обрыв звука. */
+    mx_pause_load();
+    mcd_pause_load();
+    mvag_pause_load();
     voice_stop();
     voice_mode_dirty();      /* CdRead ниже выставит свой режим */
 
     if (!CdSearchFile(&f, (char *)path)) {
         LOG("cd: not found %s\n", path);
         cd_err = CD_ERR_NOTFOUND;
+        mx_resume_load();
+        mcd_resume_load();
+        mvag_resume_load();
         return NULL;
     }
     sectors = (f.size + 2047) / 2048;
@@ -289,6 +308,9 @@ u_long *cd_load_to(const char *path, void *dst, int cap, int *size)
     if (sectors * 2048 > cap) {
         LOG("cd: %s too big (%d > %d)\n", path, sectors * 2048, cap);
         cd_err = CD_ERR_READ;          /* файл есть, но прочитать нельзя */
+        mx_resume_load();
+        mcd_resume_load();
+        mvag_resume_load();
         return NULL;
     }
 
@@ -307,6 +329,9 @@ u_long *cd_load_to(const char *path, void *dst, int cap, int *size)
 
         if (cd_wait_read() >= 0) {
             if (size) *size = f.size;
+            mx_resume_load();
+            mcd_resume_load();
+            mvag_resume_load();
             return (u_long *)dst;
         }
 
@@ -316,6 +341,9 @@ u_long *cd_load_to(const char *path, void *dst, int cap, int *size)
 
     LOG("cd: giving up on %s\n", path);
     cd_err = CD_ERR_READ;
+    mx_resume_load();
+    mcd_resume_load();
+    mvag_resume_load();
     return NULL;
 }
 

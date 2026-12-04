@@ -26,13 +26,15 @@ import zlib
 import pickle
 import struct
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 SCREEN_W, SCREEN_H = 320, 240
 SPRITE_W, SPRITE_H = 256, 256
 SPRITE_Y = 247 - SPRITE_H          # низ кадра за нижним краем, как ypos 1.03
 
-PLAYER_NAME = "Player"             # ввод имени на PS1 пока не сделан
+# Маркер имени игрока: 10 одинаковых байт. Столько же места занимает
+# заполнитель при вёрстке, поэтому даже длинное имя не вылезет за окно.
+PLAYER_MARK = "\x01" * 10
 
 # xcenter трансформа -> центр фигуры на экране 320.
 # xcenter из transforms.rpy (1280) -> центр на 320 после обрезки 16:9 до 4:3:
@@ -50,10 +52,19 @@ SPEAKERS = {
     "s": "Sayori", "n": "Natsuki", "y": "Yuri", "m": "Monika",
     "mc": "", "": "",
 }
+SPEAKERS_RU = {
+    "s": "Саёри", "n": "Нацуки", "y": "Юри", "m": "Моника",
+    "mc": "", "": "",
+}
+LANG = "EN"          # EN / RU, задаётся аргументом --lang
+
+
+def speakers():
+    return SPEAKERS_RU if LANG == "RU" else SPEAKERS
 
 
 class RPA:
-    def __init__(self, path):
+    def __init__(self, path, extra_dir=None):
         self.data = open(path, "rb").read()
         line = self.data[:self.data.index(b"\n")].decode("latin-1")
         m = re.match(r"RPA-3\.[0-9] ([0-9a-fA-F]+) ([0-9a-fA-F]+)", line)
@@ -61,8 +72,18 @@ class RPA:
         self.key = int(m.group(2), 16)
         self.index = pickle.loads(zlib.decompress(self.data[self.off:]),
                                   encoding="latin-1")
+        self.extra_dir = extra_dir
+
+    def _extra(self, name):
+        if not self.extra_dir:
+            return None
+        p = os.path.join(self.extra_dir, name.replace("/", os.sep))
+        return p if os.path.exists(p) else None
 
     def read(self, name):
+        extra = self._extra(name)
+        if extra:
+            return open(extra, "rb").read()
         item = self.index[name]
         if isinstance(item, (list, tuple)) and item and \
                 isinstance(item[0], (list, tuple)):
@@ -82,7 +103,7 @@ class RPA:
         return out
 
     def has(self, name):
-        return name in self.index
+        return name in self.index or self._extra(name) is not None
 
 
 def load_png(rpa, path):
@@ -176,7 +197,9 @@ def emit_poem(conv, words, label, successor):
     conv.poem_count = getattr(conv, "poem_count", 0) + 1
     conv.line(f'chapter "Poem {conv.poem_count}"')
     conv.line("@" + label)
-    conv.line("bgm fadeout 120")      # stop music fadeout 2.0, как в оригинале
+    # Оригинал: stop music fadeout 2.0; play music t4. Мини-игра идёт под
+    # «Okay, Everyone!», а не в тишине.
+    conv.line("bgm play t4 loop")
     for i in range(4):
         conv.line(f"char {i} hide")
     if conv.bg("poem"):
@@ -223,6 +246,8 @@ def emit_share(conv, chapter, label, successor, act2=False):
         conv.line(f"@{label}_{girl}")
         conv.line(f"if {seen} 1 goto {label}_{girl}_seen")
         conv.line(f"set {seen} 1")
+        # Свой микс «Okay, Everyone!» для каждой девушки, как в оригинале.
+        conv.line(f"bgm play t5{girl} loop")
         conv.line(f"if {flag} 0 goto {label}_{girl}_bad")
         conv.line(f"if {flag} 2 goto {label}_{girl}_good")
         conv.line(f"goto {label}_{girl}_med")
@@ -240,6 +265,7 @@ def emit_share(conv, chapter, label, successor, act2=False):
     conv.line(f"@{label}_m")
     conv.line(f"if {mon} 1 goto {label}_m_seen")
     conv.line(f"set {mon} 1")
+    conv.line("bgm play t5m loop")
     if not scene(f"ch{chapter}_m_start"):
         scene(f"ch{chapter}_m_end")
     scene(f"ch{chapter}_m_end")
@@ -256,6 +282,7 @@ def emit_share(conv, chapter, label, successor, act2=False):
         f1 = 45 + 2 * (chapter - 1)
         f2 = f1 + 1
     conv.line(f"@{label}_after")
+    conv.line("bgm fadeout 120")
     conv.line(f"if {f2} 1 goto {label}_done")
     conv.line(f"if {f1} 1 goto {label}_round3")
     conv.line(f"set {f1} 1")
@@ -286,6 +313,39 @@ def build_sprite(rpa, layers, out):
     canvas.save(out)
 
 
+def _splash_font():
+    """Шрифт для надписи TEAM SALVATO на экране 320x240."""
+    for path in ("C:/Windows/Fonts/segoeui.ttf",
+                 "C:/Windows/Fonts/calibri.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                 "DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(path, 14)
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+
+def _tracked_text(draw, cx, y, text, font, tracking):
+    """Текст с разрядкой, как в логотипе Team Salvato."""
+    widths = [draw.textlength(ch, font=font) for ch in text]
+    total = sum(widths) + tracking * (len(text) - 1)
+    x = cx - total / 2
+    for ch, w in zip(text, widths):
+        draw.text((x, y), ch, font=font, fill=(0, 0, 0))
+        x += w + tracking
+
+
+def _fix_splash_text(im):
+    """В исходнике 1280x720 надпись после сжатия в 320x240 превращается
+    в две чёрные полоски. Стираем её и рисуем заново нормальным шрифтом."""
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 158, SCREEN_W - 1, 205], fill=(255, 255, 255))
+    f = _splash_font()
+    _tracked_text(d, SCREEN_W // 2, 163, "TEAM", f, 8)
+    _tracked_text(d, SCREEN_W // 2, 180, "SALVATO", f, 6)
+
+
 def convert_bg(rpa, name, out):
     if name == "black":
         Image.new("RGB", (SCREEN_W, SCREEN_H), (0, 0, 0)).save(out)
@@ -304,6 +364,8 @@ def convert_bg(rpa, name, out):
     left = (im.width - SCREEN_W) // 2
     top = (im.height - SCREEN_H) // 2
     im = im.crop((left, top, left + SCREEN_W, top + SCREEN_H))
+    if name == "splash.png":
+        _fix_splash_text(im)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     im.save(out)
     return True
@@ -424,34 +486,43 @@ class Converter:
     def text_line(self, msg):
         clean = re.sub(r"\{[^}]*\}", "", msg)
         clean = clean.replace('\\"', '"').replace("\\'", "'")
-        clean = clean.replace("[player]", PLAYER_NAME)
+        clean = clean.replace("[player]", PLAYER_MARK)
         clean = clean.replace("%", "%%")
         self.line(" " + clean)
 
-    def music(self, name):
-        """Музыка Ren'Py -> один из треков, собранных в SEQ."""
-        n = name.strip().strip('"').lower()
-        if n.startswith("t8"):
-            self.set_music(None)          # Sayo-nara: без музыки
-        elif n.startswith(("t10", "m", "g1", "g2", "hb", "ghost", "monika")):
-            self.set_music("ddlc_your_reality")
-        elif n.startswith("t4"):
-            self.set_music("ddlc_natsuki")
-        elif n.startswith("t3"):
-            self.set_music("ddlc_dreams")
-        elif n.startswith("t2") or n.startswith(("t5", "t6")):
-            self.set_music("ddlc_sayori")
-        elif n.startswith(("t1", "t7", "t9", "td")):
-            self.set_music("ddlc_main" if n.startswith("t1") else "ddlc_dreams")
-        else:
-            self.set_music("ddlc_dreams")
+    def music(self, name, loop=True):
+        """Музыка Ren'Py -> имя трека в music_xa.txt.
 
-    def set_music(self, track):
+        Имена совпадают с оригинальными файлами DDLC: t1..t10, t2g, m1,
+        credits и т.д. Никаких синтезированных замен — играет оригинал.
+        """
+        n = name.strip().strip('"').lower()
+        m = re.search(r"bgm/([a-z0-9_\-]+)\.ogg", n)
+        if m:
+            key = m.group(1)
+            # Вторая половина титров — тот же файл с 50-й секунды.
+            if key == "credits" and "<from" in n:
+                key = "credits2"
+        else:
+            key = n.split()[0] if n.split() else ""
+        # Прямые имена файлов (bgm/9.ogg) и служебные варианты Ren'Py.
+        if key == "t5c":
+            key = "t5"
+        elif key == "6o":
+            key = "t6o"
+        elif re.fullmatch(r"\d+g?", key):
+            key = "t" + key
+        self.set_music(key or None, loop)
+
+    def set_music(self, track, loop=True):
+        # Варианты из русификатора: t6o_apg/t9_apg/t9g_apg — те же треки.
+        if track and track.endswith("_apg"):
+            track = track[:-4]
         if track == self.music_track:
             return
         self.music_track = track
         if track:
-            self.line(f"bgm play {track} loop")
+            self.line(f"bgm play {track} {'loop' if loop else 'once'}")
         else:
             self.line("bgm stop")
 
@@ -489,6 +560,15 @@ class Converter:
             return
         self.line(f"char {self.slots.pop(who)} hide")
         self.current.pop(who, None)
+
+    def hide_all(self):
+        """scene/новая глава очищают ВСЕ слои, а не только известные
+        импортёру. Иначе спрайт, оставшийся от ветки или прошлой главы,
+        висел в своём VRAM-слоте поверх новых персонажей."""
+        for i in range(4):
+            self.line(f"char {i} hide")
+        self.slots.clear()
+        self.current.clear()
 
     # ---- разбор ----
     def scan_block_end(self, lines, i, indent):
@@ -570,13 +650,13 @@ class Converter:
                     self.emitted_labels.add(name)
                     if name in self.chain_set:
                         self.line(f'chapter "{name}"')
+                        self.hide_all()
                 continue
 
             if stripped.startswith("scene "):
                 m = re.match(r'scene\s+(?:bg\s+)?([\w-]+)', stripped)
                 if m and self.bg(m.group(1)):
-                    for who in list(self.slots):
-                        self.do_hide(who)
+                    self.hide_all()
                     self.line("bg " + m.group(1))
                     wt = re.search(r'\bwith\s+([\w]+)', stripped)
                     if wt:
@@ -603,13 +683,28 @@ class Converter:
                 continue
 
             if stripped.startswith("play music"):
-                m = re.search(r'play music\s+"?([^"\s]+)"?', stripped)
+                rest = stripped[len("play music"):].strip()
+                loop = "noloop" not in rest
+                m = re.search(r'bgm/([A-Za-z0-9_\-]+)\.ogg', rest)
                 if m:
-                    self.music(m.group(1))
+                    key = m.group(1)
+                    if key == "credits" and "<from" in rest:
+                        key = "credits2"
+                else:
+                    m = re.match(r'"([^"]+)"', rest) or re.match(r'(\S+)', rest)
+                    key = m.group(1) if m else ""
+                if key:
+                    self.music(key, loop)
                 continue
 
             if stripped.startswith("stop music"):
-                self.set_music(None)
+                m = re.search(r'fadeout\s+([\d.]+)', stripped)
+                if m:
+                    frames = max(1, int(float(m.group(1)) * 60))
+                    self.line(f"bgm fadeout {frames}")
+                    self.music_track = None
+                else:
+                    self.set_music(None)
                 continue
 
             if stripped.startswith("with "):
@@ -679,7 +774,7 @@ class Converter:
                     if self.sprite(tag, expr):
                         self.line(f"char {self.slot(tag)} {tag}/{expr} "
                                   f"{cx - SPRITE_W // 2} {SPRITE_Y}")
-                name = SPEAKERS.get(tag, "")
+                name = speakers().get(tag, "")
                 self.line("name" if not name else "name " + name)
                 self.text_line(msg)
                 continue
@@ -725,7 +820,8 @@ class Converter:
 
         self.line("choice")
         for title, lab, _ in targets:
-            self.line(f'  "{title.replace(chr(34), "")}" -> {lab}')
+            clean_title = title.replace(chr(34), "").replace("[player]", PLAYER_MARK)
+            self.line(f'  "{clean_title}" -> {lab}')
         self.line("endchoice")
 
         for title, lab, start in targets:
@@ -737,32 +833,84 @@ class Converter:
 
 
 def emit_header(path, start):
+    if LANG == "RU":
+        warn1 = ("Эта игра не предназначена для детей, беременных женщин "
+                 "и лиц с неустойчивой психикой.")
+        warn2 = ("Страдающим от беспокойства и депрессии играть настоятельно "
+                 "не рекомендуется. Все подробности на сайте "
+                 "http://ddlc.moe/warning.html")
+        warn3 = ("Играя в «Литературный клуб \"Тук-тук!\"», вы соглашаетесь "
+                 "с тем, что вам больше 13 лет и вы готовы к просмотру "
+                 "содержания, оказывающего сильное воздействие на психику.")
+        agree = "Согласен."
+        splash = ("Эта игра не предназначена для детей,\n"
+                  "беременных женщин и лиц с неустойчивой психикой.")
+        items = ("НОВАЯ ИГРА", "ЗАГРУЗИТЬ", "НАСТРОЙКИ", "ВЫХОД")
+    else:
+        warn1 = ("This game is not suitable for children\n"
+                 "or those who are easily disturbed.")
+        warn2 = ("Individuals suffering from anxiety or depression may not "
+                 "have a safe experience playing this game. For content "
+                 "warnings, please visit: http://ddlc.moe/warning.html")
+        warn3 = ("By playing Doki Doki Literature Club, you agree that you "
+                 "are at least 13 years of age, and you consent to your "
+                 "exposure of highly disturbing content.")
+        agree = "I agree."
+        splash = ("This game is not suitable for children\n"
+                  "or those who are easily disturbed.")
+        items = ("NEW GAME", "LOAD", "SETTINGS", "QUIT")
+
     header = f"""# DDLC: титульный экран и вход в игру.
 # Сгенерировано tools/import_ddlc.py — правьте шаблон в импортере.
 @boot
+bg white
+wait 0.5s
 bg warning
+fade in 1.0s
+wait 1.0s
+name
+ {warn1.replace(chr(10), ' ')}
+name
+ {warn2}
+name
+ {warn3}
+choice
+  "{agree}" -> agree
+endchoice
+
+@agree
+bg warning2
+fade in 1.5s
+wait 1.0s
+bg white
+bgm play t1 loop
+bg splash
 fade in 0.5s
-splash 4
-This game is not suitable for children
-or those easily disturbed.
+wait 2.5s
+bg white
+fade in 0.5s
+splash 3
+{splash}
 endsplash
 
 @title
-bgm play theme loop
+title
 bg ddlc_title
+fade in 0.5s
 menu ""
-  "NEW GAME" -> newgame
-  "LOAD" -> load
-  "SETTINGS" -> settings
-  "QUIT" -> quit
+  "{items[0]}" -> newgame
+  "{items[1]}" -> load
+  "{items[2]}" -> settings
+  "{items[3]}" -> quit
 endmenu
 
 @newgame
+nameinput
 if 43 1 goto ch0_kill
 goto {start}
 
 @quit
-end
+quit
 """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -770,9 +918,21 @@ end
 
 
 def main():
-    if len(sys.argv) < 4:
-        raise SystemExit(__doc__)
-    game_dir, out_project, chain_file = sys.argv[1], sys.argv[2], sys.argv[3]
+    global LANG
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("game_dir")
+    ap.add_argument("out_project")
+    ap.add_argument("chain_file")
+    ap.add_argument("--lang", default="EN", choices=("EN", "RU"))
+    ap.add_argument("--extra-images", default=None,
+                    help="каталог game/ из русификатора: там лежат *_ru.png")
+    args = ap.parse_args()
+
+    game_dir = args.game_dir
+    out_project = args.out_project
+    chain_file = args.chain_file
+    LANG = args.lang.upper()
     script_dir = os.path.dirname(os.path.abspath(chain_file))
 
     chain = []
@@ -786,7 +946,8 @@ def main():
             line = f"poem{poem_n}"
         chain.append(line)
 
-    rpa = RPA(os.path.join(game_dir, "images.rpa"))
+    rpa = RPA(os.path.join(game_dir, "images.rpa"),
+              extra_dir=args.extra_images)
     definitions = open(os.path.join(script_dir, "definitions.rpy"),
                        encoding="utf-8").read()
     images = parse_images(definitions)
@@ -801,13 +962,19 @@ def main():
         import shutil
         shutil.copyfile(title_src, title_dst)
 
-    # слова мини-игры — рядом с проектом, их читает build_data
-    sp = os.path.join(game_dir, "scripts.rpa")
-    if os.path.exists(sp):
-        srpa = RPA(sp)
-        if "poemwords.txt" in srpa.index:
-            open(os.path.join(out_project, "poemwords.txt"), "wb").write(
-                srpa.read("poemwords.txt"))
+    # слова мини-игры — рядом с проектом, их читает build_data.
+    # Для русифицированной сборки берём файл из её каталога скриптов.
+    pw = os.path.join(script_dir, "poemwords.txt")
+    if os.path.exists(pw):
+        import shutil
+        shutil.copyfile(pw, os.path.join(out_project, "poemwords.txt"))
+    else:
+        sp = os.path.join(game_dir, "scripts.rpa")
+        if os.path.exists(sp):
+            srpa = RPA(sp)
+            if "poemwords.txt" in srpa.index:
+                open(os.path.join(out_project, "poemwords.txt"), "wb").write(
+                    srpa.read("poemwords.txt"))
 
     build_ui_art(rpa, out_project)
     # фон экрана предупреждения
@@ -821,6 +988,17 @@ def main():
                 break
     except Exception:
         pass
+    for _name in ("warning2", "splash"):
+        try:
+            for ext in (".png", ".jpg", ".JPG"):
+                if rpa.has("images/bg/" + _name + ext):
+                    convert_bg(rpa, _name + ext,
+                               os.path.join(out_project, "art", "bg",
+                                            _name + ".png"))
+                    break
+        except Exception:
+            pass
+
     conv = Converter(rpa, images, bgs, art_dir)
 
     # все главы, которые лежат рядом с chain.txt

@@ -19,6 +19,9 @@ psn00bsdk_add_executable(vnengine GPREL
     src/cd.c
     src/pad.c
     src/seq.c
+    src/music_xa.c
+    src/music_cd.c
+    src/music_vag.c
     src/str.c
     src/vm.c
     src/card.c

@@ -9,6 +9,8 @@
 #include <psxspu.h>
 #include "vn.h"
 
+/* Самая большая глава — около 65 КБ, но русская версия в UTF-8 заметно
+   тяжелее; 96 КБ покрывают оба языка с запасом. */
 #define SCRIPT_MAX (96 * 1024)
 
 static u_char script_data[SCRIPT_MAX] __attribute__((aligned(4)));
@@ -93,6 +95,15 @@ int main(void)
     /* Озвучка не обязательна: без неё движок просто молчит. */
     voice_open("\\DATA\\VOICE.XAS;1", "\\DATA\\VOICE.IDX;1");
 
+    /* Оригинальная музыка: весь саундтрек в одном XA. Если файла нет,
+       остаются MIDI-аранжировки из BANK.VAB. */
+    mx_open("\\DATA\\BGM\\MUSIC.XA;1", "\\DATA\\BGM\\MUSIC.IDX;1");
+
+    /* Оригинальная музыка обычными CD-аудио дорожками: не зависит от
+       XA-фильтра и от того, как ядро разбирает XA. */
+    mcd_open("\\DATA\\BGM\\CDA.IDX;1");
+    mvag_open("\\DATA\\BGM\\MUSIC.VAG;1", "\\DATA\\BGM\\MVAG.IDX;1");
+
     /* Таблица глав нужна сохранениям. Без неё игра работает, но
        сохраняться будет некуда. */
     save_load_chapters("\\DATA\\SCR\\CHAPS.BIN;1");
@@ -155,8 +166,13 @@ int main(void)
 
     while (1) {
         voice_tick();
+        mx_tick();
+        mcd_tick();
+        mvag_tick();
         seq_tick();              /* 60 Гц — привязан к кадру */
         vm_update();
+        if (vm_quit_requested())
+            break;
         vm_render();
 
         if (vm_finished())

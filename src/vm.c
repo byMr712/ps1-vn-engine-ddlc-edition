@@ -11,10 +11,12 @@ enum {
     OP_END = 0, OP_BG, OP_CHAR, OP_NAME, OP_TEXT, OP_CLEARBOX,
     OP_WAIT, OP_FADE, OP_BGM, OP_SE, OP_CHOICE, OP_JUMP,
     OP_SET, OP_IFJMP, OP_BOX, OP_STR, OP_SPLASH, OP_MENU, OP_SCENE,
-    OP_VOICE, OP_CHAPTER, OP_FX, OP_GALLERY, OP_POEM
+    OP_VOICE, OP_CHAPTER, OP_FX, OP_GALLERY, OP_POEM, OP_PRELOAD,
+    OP_SPLASH_BLACK, OP_QUIT, OP_NAMEINPUT, OP_TITLE
 };
 
-enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU, S_POEM };
+enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU,
+       S_POEM, S_NAME };
 
 /* Раскладка текстового окна */
 #define BOX_X   24
@@ -38,6 +40,11 @@ static const char   *strs;
 static u_int  code_len;
 static u_int  pc;
 static int    state;
+
+/* 0 — английский, 1 — русский. От этого зависит каталог глав. */
+static int    lang;
+static u_int  title_pc;        /* адрес опкода title для возврата в меню */
+static int    lang_restart;    /* настройки попросили перезагрузить язык */
 
 static VN_IMG bg_img;
 
@@ -66,6 +73,7 @@ static int    ch_count, ch_sel;
 static u_char flags[MAX_FLAGS];
 
 static void poem_start(void);
+static void name_start(void);
 
 /* ---- экранные эффекты ----
    Ни один из них не занимает видеопамять: тряска двигает область показа,
@@ -126,6 +134,12 @@ static void save_note(const char *m)
     save_msg_left = 180;          /* три секунды на экране */
 }
 
+/* Короткий выбор строки интерфейса по текущему языку. */
+static const char *tr(const char *en, const char *ru)
+{
+    return settings_lang() ? ru : en;
+}
+
 /* ---------------------------------------------------------------- */
 /* Экран сохранения и загрузки                                        */
 
@@ -134,15 +148,19 @@ static void save_note(const char *m)
 
 static int  menu_on;          /* 0 нет, 1 сохранение, 2 загрузка */
 static int  menu_pick;
-static SaveSlot menu_slots[4];
-static u_char   menu_used[4];
+#define MENU_SLOTS 6          /* ровно столько слотов на карте памяти */
+static SaveSlot menu_slots[MENU_SLOTS];
+static u_char   menu_used[MENU_SLOTS];
 
 /* Перечитывает слоты с карты. Делается при открытии экрана, а не каждый
    кадр: обращение к карте не бесплатное. */
 static void menu_refresh(void)
 {
     int i, n = card_slot_count();
-    if (n > 4) n = 4;
+    if (n > MENU_SLOTS) n = MENU_SLOTS;
+
+    for (i = 0; i < MENU_SLOTS; i++)
+        menu_used[i] = 0;
 
     for (i = 0; i < n; i++) {
         menu_used[i] = (card_load_slot(0, SAVE_FILE, i,
@@ -159,7 +177,7 @@ static void menu_open(int mode)
     /* Сохраняться можно только на реплике, ждущей нажатия: все прочие
        состояния переходные, и восстанавливать их незачем. */
     if (mode == 1 && !vm_can_save()) {
-        save_note("here you cannot save");
+        save_note(tr("here you cannot save", "здесь нельзя сохраниться"));
         return;
     }
     menu_on = mode;
@@ -174,42 +192,52 @@ static void menu_confirm(void)
 
     if (menu_on == 1) {
         if (!save_make(&slot, cur_chapter, flags, MAX_FLAGS, playtime)) {
-            save_note("cannot build record");
+            save_note(tr("cannot build record", "не удалось создать запись"));
             return;
         }
         if (card_save_slot(0, SAVE_FILE, menu_pick, &slot, sizeof(slot)) < 0) {
             /* Порядок обязан совпадать с CARD_ERR_* в vn.h */
-            static const char *why[] = {
+            static const char *why_en[] = {
                 "?", "no icon file", "no card or card full",
                 "card read failed", "card write failed",
                 "record too big", "write did not land"
             };
+            static const char *why_ru[] = {
+                "?", "нет файла иконки", "нет карты или она полна",
+                "ошибка чтения карты", "ошибка записи на карту",
+                "запись слишком велика", "запись не легла"
+            };
             int e = card_last_error();
-            save_note(why[e <= CARD_ERR_VERIFY ? e : 0]);
+            if (e > CARD_ERR_VERIFY) e = 0;
+            save_note(settings_lang() ? why_ru[e] : why_en[e]);
             return;
         }
-        save_note("saved");
+        settings_save();      /* заодно имя игрока и язык */
+        save_note(tr("saved", "сохранено"));
         menu_on = 0;
         return;
     }
 
     if (!menu_used[menu_pick]) {
-        save_note("slot is empty");
+        save_note(tr("slot is empty", "слот пуст"));
         return;
     }
 
     err = save_check(&menu_slots[menu_pick]);
     if (err != SAVE_OK) {
-        static const char *why[] = {"", "bad format", "old version",
-                                    "other build", "no such chapter"};
-        save_note(why[err <= SAVE_ERR_CHAPTER ? err : 1]);
+        static const char *why_en[] = {"", "bad format", "old version",
+                                       "other build", "no such chapter"};
+        static const char *why_ru[] = {"", "плохой формат", "старая версия",
+                                       "другая сборка", "нет такой главы"};
+        int e = err <= SAVE_ERR_CHAPTER ? err : 1;
+        save_note(settings_lang() ? why_ru[e] : why_en[e]);
         return;
     }
 
     if (vm_load_save(&menu_slots[menu_pick]) < 0)
-        save_note("jump failed");
+        save_note(tr("jump failed", "переход не удался"));
     else
-        save_note("loaded");
+        save_note(tr("loaded", "загружено"));
     menu_on = 0;
 }
 
@@ -271,7 +299,7 @@ static void gal_open(void)
     int n = gal_count_total(), i;
 
     if (gal_count_open() == 0) {
-        save_note("gallery is empty");
+        save_note(tr("gallery is empty", "галерея пуста"));
         return;
     }
     for (i = 0; i < n; i++)
@@ -311,43 +339,205 @@ static void gal_draw(void)
 static void menu_update(u_int pressed)
 {
     int n = card_slot_count();
-    if (n > 6) n = 6;
+    if (n > MENU_SLOTS) n = MENU_SLOTS;
+    if (n < 1) n = 1;
 
     if (pressed & PAD_UP)   { menu_pick = (menu_pick + n - 1) % n; ui_se(0); }
     if (pressed & PAD_DOWN) { menu_pick = (menu_pick + 1) % n; ui_se(0); }
     if (pressed & PAD_CONFIRM) { ui_se(1); menu_confirm(); }
-    if (pressed & (PAD_CANCEL | PAD_SELECT)) menu_on = 0;
+    if (pressed & (PAD_CANCEL | PAD_SELECT)) { ui_se(0); menu_on = 0; }
 }
 
+/* Полноэкранный экран сохранения/загрузки в духе оригинального меню:
+   затемнённая сцена, тёмно-вишнёвая панель, розовый заголовок и шесть
+   строк. Раньше это было маленькое окно поверх титульного меню, поэтому
+   пункты NEW GAME/LOAD/SETTINGS просвечивали и налезали на «4. EMPTY». */
 static void menu_draw(void)
 {
     char line[64];
-    int i, y = 58, n = card_slot_count();
-    if (n > 4) n = 4;
+    int i, y = 50, n = card_slot_count();
+    if (n > MENU_SLOTS) n = MENU_SLOTS;
 
-    /* Высота под заголовок и четыре строки. Раньше окно было выше из-за
-       подсказки внизу, и она налезала на текстовое окно игры. */
-    box_draw(24, 34, 272, 158, 8, 10, 34, 0, Z_BOX);
-    box_draw(24, 34, 272, 158, 8, 10, 34, 0, Z_BOX);
+    /* Подсветка выбранной строки добавляется раньше панели: в этом
+       движке добавленное позже рисуется ниже. */
+    for (i = 0; i < n; i++) {
+        if (i == menu_pick)
+            box_draw(26, y - 3 + i * 25, 268, 21, 150, 42, 82, -1, Z_BOX);
+    }
 
-    font_draw(menu_on == 1 ? "SAVE" : "LOAD",
-              -1, 36, 40, Z_TEXT, 255, 220, 120);
+    /* Тонкая розовая рамка: четыре полоски, а не залитый прямоугольник,
+       иначе он закрывал бы всю тёмную панель. */
+    box_draw(18, 8, 284, 2, 236, 120, 158, -1, Z_BOX);
+    box_draw(18, 230, 284, 2, 236, 120, 158, -1, Z_BOX);
+    box_draw(18, 8, 2, 224, 236, 120, 158, -1, Z_BOX);
+    box_draw(300, 8, 2, 224, 236, 120, 158, -1, Z_BOX);
+    box_draw(20, 10, 280, 220, 30, 12, 24, -1, Z_BOX);
+
+    /* Затемнение сцены под панелью: два прохода по 50 %. */
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+
+    font_draw(menu_on == 1 ? tr("SAVE", "СОХРАНИТЬ")
+                           : tr("LOAD", "ЗАГРУЗИТЬ"),
+              -1, 34, 20, Z_TEXT, 255, 158, 190);
+    font_draw(tr("A SELECT   B BACK", "A ВЫБРАТЬ   B НАЗАД"),
+              -1, 34, 202, Z_TEXT, 206, 160, 176);
 
     for (i = 0; i < n; i++) {
         int sel = (i == menu_pick);
+        int ry = y + i * 25;
 
+        sprintf(line, "%d.", i + 1);
+        font_draw(line, -1, 34, ry, Z_TEXT,
+                  sel ? 255 : 220, sel ? 255 : 190, sel ? 255 : 205);
         if (menu_used[i]) {
             u_int sec = menu_slots[i].playtime / 60;
-            sprintf(line, "%d. %s  %d:%02d", i + 1, menu_slots[i].title,
-                    (int)(sec / 60), (int)(sec % 60));
+            font_draw(menu_slots[i].title, -1, 64, ry, Z_TEXT,
+                      sel ? 255 : 230, sel ? 255 : 210, sel ? 255 : 220);
+            sprintf(line, "%d:%02d", (int)(sec / 60), (int)(sec % 60));
+            font_draw(line, -1, 236, ry, Z_TEXT, 255, 190, 210);
         } else {
-            sprintf(line, "%d. EMPTY", i + 1);
+            font_draw(tr("EMPTY", "ПУСТО"), -1, 64, ry, Z_TEXT,
+                      sel ? 255 : 170, sel ? 255 : 150, sel ? 255 : 160);
         }
-
-        font_draw(line, -1, 40, y, Z_TEXT,
-                  sel ? 255 : 150, sel ? 235 : 150, sel ? 140 : 150);
-        y += 22;
     }
+}
+
+/* ---------------------------------------------------------------- */
+/* Ввод имени игрока: экранная клавиатура PS1                          */
+
+#define NAME_MAX_CHARS 10
+
+static char name_buf[40];
+static int  name_chars;
+static int  name_row, name_col;
+static int  name_layout;          /* 0 — EN, 1 — RU */
+
+static const char * const kb_en[48] = {
+    "A","B","C","D","E","F","G","H",
+    "I","J","K","L","M","N","O","P",
+    "Q","R","S","T","U","V","W","X",
+    "Y","Z","0","1","2","3","4","5",
+    "6","7","8","9","-","_","SP","DEL",
+    "OK","","","","","","","",
+};
+
+static const char * const kb_ru[48] = {
+    "А","Б","В","Г","Д","Е","Ё","Ж",
+    "З","И","Й","К","Л","М","Н","О",
+    "П","Р","С","Т","У","Ф","Х","Ц",
+    "Ч","Ш","Щ","Ъ","Ы","Ь","Э","Ю",
+    "Я","0","1","2","3","4","5","6",
+    "7","8","9","-","_","SP","DEL","OK",
+};
+
+static const char *name_cell(int r, int c)
+{
+    const char * const *k = name_layout ? kb_ru : kb_en;
+    return k[r * 8 + c];
+}
+
+static int u8_count(const char *s)
+{
+    int n = 0;
+    while (*s) {
+        if (((unsigned char)*s & 0xC0) != 0x80) n++;
+        s++;
+    }
+    return n;
+}
+
+static void name_backspace(void)
+{
+    char *p = name_buf + strlen(name_buf);
+    if (p == name_buf) return;
+    p--;
+    while (p > name_buf && ((unsigned char)*p & 0xC0) == 0x80)
+        p--;
+    *p = 0;
+    name_chars = u8_count(name_buf);
+}
+
+static void name_put(const char *s)
+{
+    int n = strlen(s);
+    if (name_chars >= NAME_MAX_CHARS) return;
+    if (strlen(name_buf) + n >= sizeof(name_buf)) return;
+    strcat(name_buf, s);
+    name_chars++;
+}
+
+static void name_confirm(void)
+{
+    if (!name_buf[0])
+        strcpy(name_buf, settings_lang() ? "Игрок" : "Player");
+    settings_set_player_name(name_buf);
+    state = S_RUN;
+}
+
+static void name_start(void)
+{
+    const char *p = settings_player_name();
+    strncpy(name_buf, p ? p : "", sizeof(name_buf) - 1);
+    name_buf[sizeof(name_buf) - 1] = 0;
+    name_chars = u8_count(name_buf);
+    name_row = name_col = 0;
+    name_layout = settings_lang();
+    state = S_NAME;
+}
+
+static void name_draw(void)
+{
+    int r, c, x, y;
+    const char *prompt = settings_lang() ? "ВВЕДИТЕ ИМЯ" : "ENTER YOUR NAME";
+
+    /* Подсветка выбранной клавиши — до панели, иначе она окажется под ней. */
+    box_draw(30 + name_col * 32, 72 + name_row * 21,
+             30, 19, 150, 42, 82, -1, Z_BOX);
+
+    /* Затемнение сцены и панель в том же стиле, что настройки. */
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    box_draw(18, 8, 284, 2, 236, 120, 158, -1, Z_BOX);
+    box_draw(18, 218, 284, 2, 236, 120, 158, -1, Z_BOX);
+    box_draw(18, 8, 2, 212, 236, 120, 158, -1, Z_BOX);
+    box_draw(300, 8, 2, 212, 236, 120, 158, -1, Z_BOX);
+    box_draw(20, 10, 280, 206, 30, 12, 24, -1, Z_BOX);
+
+    font_draw(prompt, -1, (SCR_W - font_strwidth(prompt)) / 2, 18,
+              Z_TEXT, 255, 158, 190);
+
+    /* Поле имени с мигающим курсором. */
+    {
+        char field[48];
+        int w;
+        strcpy(field, name_buf);
+        if (((playtime >> 5) & 1) == 0)
+            strcat(field, "_");
+        w = font_strwidth(field);
+        x = (SCR_W - w) / 2;
+        box_draw(x - 6, 41, w + 12, 22, 12, 5, 10, -1, Z_BOX);
+        font_draw(field, -1, x, 44, Z_TEXT, 255, 255, 255);
+    }
+
+    for (r = 0; r < 6; r++) {
+        y = 74 + r * 21;
+        for (c = 0; c < 8; c++) {
+            const char *ch = name_cell(r, c);
+            int w, sel = (r == name_row && c == name_col);
+            x = 32 + c * 32;
+
+            if (!*ch) continue;
+
+            w = font_strwidth(ch);
+            font_draw(ch, -1, x + (28 - w) / 2, y, Z_TEXT,
+                      sel ? 255 : 225, sel ? 255 : 205, sel ? 255 : 215);
+        }
+    }
+
+    font_draw(settings_lang() ? "L1/R1 - РАСКЛАДКА   START - ГОТОВО"
+                              : "L1/R1 - LAYOUT   START - OK",
+              -1, 24, 206, Z_TEXT, 206, 160, 176);
 }
 
 /* --- отладочный оверлей (Select) --- */
@@ -375,6 +565,8 @@ static const char *dbg_name(int id)
 
 /* --- сплэш-экран (юр. текст, титры) --- */
 static const char *splash_text;
+static int    splash_black;
+static int    quit_requested;
 static int    splash_left;         /* кадров до авто-перехода */
 static int    splash_fade;         /* плавное появление/уход, 0..255 */
 static int    splash_phase;        /* 0 = появляется, 1 = держится, 2 = уходит */
@@ -401,10 +593,53 @@ static const char *str_at(u_int off)
     return off < str_len ? strs + off : "";
 }
 
+/* Кэш спрайтов персонажей: смена выражения не должна дёргать привод
+   и останавливать музыку. 5 последних TIM-ов хватает на сцену. */
+#define ART_CACHE_N 5
+#define ART_CACHE_SZ (68 * 1024)
+static u_char art_cache[ART_CACHE_N][ART_CACHE_SZ] __attribute__((aligned(4)));
+static int  art_cache_id[ART_CACHE_N];
+static int  art_cache_next;
+static int  art_cache_ready;
+
+static int is_char_slot(int slot)
+{
+    return (slot >= SLOT_CHAR0 && slot <= SLOT_CHAR2) || slot == SLOT_CHAR3;
+}
+
+static u_long *art_cache_get(int id)
+{
+    int i;
+    if (!art_cache_ready) {
+        for (i = 0; i < ART_CACHE_N; i++)
+            art_cache_id[i] = -1;
+        art_cache_ready = 1;
+    }
+    for (i = 0; i < ART_CACHE_N; i++)
+        if (art_cache_id[i] == id)
+            return (u_long *)art_cache[i];
+    i = art_cache_next;
+    art_cache_next = (art_cache_next + 1) % ART_CACHE_N;
+    if (!cd_pak_load(id, art_cache[i], ART_CACHE_SZ, NULL)) {
+        art_cache_id[i] = -1;
+        return NULL;
+    }
+    art_cache_id[i] = id;
+    return (u_long *)art_cache[i];
+}
+
 static void asset_load(VN_IMG *dst, int id, int slot)
 {
     char path[24];
     u_long *tim;
+
+    if (cd_pak_ready() && is_char_slot(slot)) {
+        tim = art_cache_get(id);
+        if (tim) {
+            img_load_to(dst, tim, slot);
+            return;
+        }
+    }
 
     /* Сначала общий файл: там картинка читается сразу с нужного сектора,
        без поиска по каталогу. Если его нет, работаем по-старому — так
@@ -468,9 +703,9 @@ static int load_chunk(int n)
 {
     char  path[24];
     u_int code_off, str_off;
-    int   len;
+    int   len, i;
 
-    sprintf(path, "\\DATA\\SCR\\CH%02d.VNS;1", n);
+    sprintf(path, "\\DATA\\SCR\\%s%02d.VNS;1", lang ? "RU" : "CH", n);
     if (!cd_load_to(path, sbuf, scap, &len)) {
         LOG("vm: chapter %d load failed\n", n);
         return -1;
@@ -503,15 +738,35 @@ static int load_chunk(int n)
 
     cur_chunk = n;
 
+    /* Новая глава обязана начаться с пустой сцены. Спрайты прошлой главы
+       иначе оставались в своих VRAM-слотах и могли висеть поверх новых
+       персонажей — например, две Моники в одной сцене. */
+    for (i = 0; i < CHAR_SLOTS; i++) {
+        ch_on[i] = 0;
+        ch_img[i].loaded = 0;
+    }
+
     /* Все указатели вели в пул прошлой главы — он только что затёрт. */
     cur_text = NULL;
     cur_name = NULL;
     splash_text = NULL;
+    quit_requested = 0;
     menu_title = NULL;
     menu_count = 0;
     ch_count = 0;
     return 0;
 }
+
+void vm_set_language(int l)
+{
+    l = l ? 1 : 0;
+    if (l != lang) {
+        lang = l;
+        cur_chunk = -1;        /* следующий load_chunk возьмёт другой каталог */
+    }
+}
+
+int vm_language(void) { return lang; }
 
 /* Переход по адресу (глава << 24) | смещение */
 static void vm_goto(u_int target)
@@ -546,6 +801,8 @@ int vm_start(u_char *buf, int cap)
 
     pc = 0;
     state = S_RUN;
+    title_pc = 0;
+    lang_restart = 0;
 
     bg_img.loaded = 0;
     scene_frames = 0;
@@ -555,6 +812,8 @@ int vm_start(u_char *buf, int cap)
     playtime = 0;
     return 0;
 }
+
+int vm_quit_requested(void) { return quit_requested; }
 
 int vm_finished(void) { return state == S_END; }
 
@@ -585,6 +844,18 @@ static void vm_step(void)
     case OP_END:
             state = S_END;
             return;
+
+        case OP_PRELOAD: {
+            int n = rd8(pc + 1);
+            pc += 2;
+            while (n-- > 0) {
+                int id = (int)rd16(pc);
+                pc += 2;
+                if (cd_pak_ready())
+                    (void)art_cache_get(id);
+            }
+            break;
+        }
 
         case OP_BG:
             slide_cancel();            /* новый фон встаёт на место */
@@ -697,18 +968,40 @@ static void vm_step(void)
                 int loop = rd8(pc + 3);
                 char path[24];
                 sprintf(path, "\\DATA\\BGM\\M%03d.SEQ;1", id);
-                seq_play(path, loop);
+                /* Сначала SPU-поток, затем CD-аудио, XA, MIDI. */
+                seq_stop();
+                if (mvag_play(id, loop) >= 0) {
+                    /* VAG пошёл, SEQ уже остановлен */
+                } else if (mcd_play(id, loop) >= 0) {
+                    seq_stop();
+                } else if (mx_play(id, loop) < 0) {
+                    seq_play(path, loop);
+                } else {
+                    seq_stop();
+                }
                 pc += 4;
             } else if (sub == 1) {
+                mvag_stop();
+                mcd_stop();
+                mx_stop();
                 seq_stop();
                 pc += 2;
             } else if (sub == 2) {
+                mvag_fade_out((int)rd16(pc + 2));
+                mcd_fade_out((int)rd16(pc + 2));
+                mx_fade_out((int)rd16(pc + 2));
                 seq_fade_out((int)rd16(pc + 2));
                 pc += 4;
             } else if (sub == 3) {
+                mvag_fade_in((int)rd16(pc + 2));
+                mcd_fade_in((int)rd16(pc + 2));
+                mx_fade_in((int)rd16(pc + 2));
                 seq_fade_in((int)rd16(pc + 2));
                 pc += 4;
             } else if (sub == 4) {
+                mvag_set_volume((int)rd8(pc + 2));
+                mcd_set_volume((int)rd8(pc + 2));
+                mx_set_volume((int)rd8(pc + 2));
                 seq_set_volume((int)rd8(pc + 2));
                 pc += 3;
             } else {
@@ -850,7 +1143,9 @@ static void vm_step(void)
             pc += 2;
             break;
 
+        case OP_SPLASH_BLACK:
         case OP_SPLASH:
+            splash_black = (op == OP_SPLASH_BLACK);
             /* splash <строка> <кадров держать>. Появление/уход — по 16 кадров. */
             splash_text = str_at(rd32(pc + 1));
             splash_left = rd16(pc + 5);
@@ -886,6 +1181,24 @@ static void vm_step(void)
             state = S_MENU;
             return;
         }
+
+        case OP_TITLE:
+            /* Запоминаем адрес титульного меню: на него возвращаемся
+               после смены языка, чтобы перечитать главу из другого
+               каталога. */
+            title_pc = ((u_int)cur_chunk << 24) | pc;
+            pc += 5;               /* опкод + магия TITL */
+            break;
+
+        case OP_NAMEINPUT:
+            pc += 1;
+            name_start();
+            return;
+
+        case OP_QUIT:
+            quit_requested = 1;
+            state = S_END;
+            break;
 
         default:
             LOG("vm: bad opcode %d at %d\n", op, (int)pc);
@@ -965,7 +1278,8 @@ static void fm_update(u_int pressed)
             ui_se(1);
             if (fm_yes) {
                 flags[FM_FLAG_BASE + fm_sel] = 1;
-                sprintf(fm_msg, "%s deleted.", fm_name[fm_sel]);
+                sprintf(fm_msg, tr("%s deleted.", "%s удалён."),
+                        fm_name[fm_sel]);
                 fm_msg_t = playtime;
                 settings_save();
             }
@@ -988,7 +1302,7 @@ static void fm_update(u_int pressed)
     if (pressed & PAD_CONFIRM) {
         ui_se(1);
         if (flags[FM_FLAG_BASE + fm_sel]) {
-            sprintf(fm_msg, "File already deleted.");
+            strcpy(fm_msg, tr("File already deleted.", "Файл уже удалён."));
             fm_msg_t = playtime;
         } else {
             fm_mode = 1;
@@ -1006,17 +1320,20 @@ static void fm_draw(void)
     /* своё окно: тёмный фон и заголовок */
     box_draw(0, 0, SCR_W, SCR_H, 18, 14, 24, -1, Z_BG);
     box_draw(0, 0, SCR_W, 26, 62, 32, 54, -1, Z_BG - 1);
-    font_draw("CHARACTER FILES", -1,
-              (SCR_W - font_strwidth("CHARACTER FILES")) / 2, 6,
-              Z_TEXT, 255, 205, 225);
+    {
+        const char *hdr = tr("CHARACTER FILES", "ФАЙЛЫ ПЕРСОНАЖЕЙ");
+        font_draw(hdr, -1, (SCR_W - font_strwidth(hdr)) / 2, 6,
+                  Z_TEXT, 255, 205, 225);
+    }
 
     if (fm_mode == 1) {
         char line[64];
+        const char *del_hdr = tr("DELETE FILE", "УДАЛИТЬ ФАЙЛ");
         box_draw(24, 70, 272, 100, 40, 30, 52, -1, Z_BG - 1);
-        font_draw("DELETE FILE", -1,
-                  (SCR_W - font_strwidth("DELETE FILE")) / 2, 82,
+        font_draw(del_hdr, -1,
+                  (SCR_W - font_strwidth(del_hdr)) / 2, 82,
                   Z_TEXT, 255, 205, 225);
-        sprintf(line, "Delete %s?", fm_name[fm_sel]);
+        sprintf(line, tr("Delete %s?", "Удалить %s?"), fm_name[fm_sel]);
         font_draw(line, -1, (SCR_W - font_strwidth(line)) / 2, 108,
                   Z_TEXT, 245, 245, 245);
 
@@ -1025,13 +1342,15 @@ static void fm_draw(void)
                  fm_yes ? 30 : 70, fm_yes ? 50 : 110, -1, Z_BOX);
         box_draw(190, 134, 70, 24, fm_yes ? 200 : 40,
                  fm_yes ? 70 : 30, fm_yes ? 110 : 50, -1, Z_BOX);
-        font_draw("NO", -1, 60 + (70 - font_strwidth("NO")) / 2, 140,
+        font_draw(tr("NO", "НЕТ"),
+                  -1, 60 + (70 - font_strwidth(tr("NO", "НЕТ"))) / 2, 140,
                   Z_TEXT, 245, 245, 245);
-        font_draw("YES", -1, 190 + (70 - font_strwidth("YES")) / 2, 140,
+        font_draw(tr("YES", "ДА"),
+                  -1, 190 + (70 - font_strwidth(tr("YES", "ДА"))) / 2, 140,
                   Z_TEXT, 245, 245, 245);
         {
-            const char *h1 = "LEFT/RIGHT - CHOOSE";
-            const char *h2 = "A - CONFIRM   B - CANCEL";
+            const char *h1 = tr("LEFT/RIGHT - CHOOSE", "ВЛЕВО/ВПРАВО - ВЫБОР");
+            const char *h2 = tr("A - CONFIRM   B - CANCEL", "A - ДА   B - ОТМЕНА");
             font_draw(h1, -1, (SCR_W - font_strwidth(h1)) / 2, 184,
                       Z_TEXT, 185, 185, 205);
             font_draw(h2, -1, (SCR_W - font_strwidth(h2)) / 2, 202,
@@ -1049,7 +1368,8 @@ static void fm_draw(void)
         font_draw(fm_name[i], -1, 40, y, Z_TEXT,
                   del ? 120 : 245, del ? 120 : 245, del ? 120 : 245);
         {
-            const char *st = del ? "DELETED" : "OK";
+            const char *st = del ? tr("DELETED", "УДАЛЁН")
+                                 : tr("OK", "ЕСТЬ");
             font_draw(st, -1, 294 - font_strwidth(st), y, Z_TEXT,
                       del ? 255 : 150, del ? 120 : 255, del ? 120 : 150);
         }
@@ -1103,7 +1423,9 @@ static int poem_load(void)
     if (poem_count >= 0)
         return poem_count > 0;
     poem_count = 0;
-    if (!cd_load_to("\\DATA\\SYS\\POEM.BIN;1", poem_buf, sizeof(poem_buf), &len))
+    if (!cd_load_to(settings_lang() ? "\\DATA\\SYS\\POEM_RU.BIN;1"
+                                    : "\\DATA\\SYS\\POEM.BIN;1",
+                    poem_buf, sizeof(poem_buf), &len))
         return 0;
     if (len < 2)
         return 0;
@@ -1185,6 +1507,8 @@ void vm_update(void)
     /* Экран настроек забирает ввод так же, как галерея и сохранения. */
     if (settings_active()) {
         settings_update(pressed);
+        if (!settings_active() && settings_take_lang_change())
+            vm_restart_title();
         return;
     }
 
@@ -1210,6 +1534,44 @@ void vm_update(void)
     if (pressed & PAD_R1) menu_open(2);           /* загрузить */
 
     switch (state) {
+
+    case S_NAME: {
+        const char *cell;
+        if (pressed & PAD_START) { ui_se(1); name_confirm(); return; }
+        if (pressed & PAD_UP)    { name_row = (name_row + 5) % 6; ui_se(0); }
+        if (pressed & PAD_DOWN)  { name_row = (name_row + 1) % 6; ui_se(0); }
+        if (pressed & PAD_LEFT)  { name_col = (name_col + 7) % 8; ui_se(0); }
+        if (pressed & PAD_RIGHT) { name_col = (name_col + 1) % 8; ui_se(0); }
+        if (pressed & (PAD_L1 | PAD_R1)) {
+            name_layout ^= 1;
+            name_row = name_col = 0;
+            ui_se(0);
+        }
+        cell = name_cell(name_row, name_col);
+        if (confirm) {
+            if (!strcmp(cell, "OK")) {
+                ui_se(1);
+                name_confirm();
+            } else if (!strcmp(cell, "DEL")) {
+                name_backspace();
+                ui_se(1);
+            } else if (!strcmp(cell, "SP")) {
+                name_put(" ");
+                ui_se(1);
+            } else if (*cell) {
+                name_put(cell);
+                ui_se(1);
+            }
+        } else if (pressed & PAD_CANCEL) {
+            if (name_buf[0]) {
+                name_backspace();
+                ui_se(0);
+            } else {
+                vm_restart_title();
+            }
+        }
+        return;
+    }
 
     case S_RUN:
         break;
@@ -1273,10 +1635,11 @@ void vm_update(void)
 
     case S_MENU:
         if (menu_count > 1) {
-            if (pressed & PAD_UP)   menu_sel = (menu_sel + menu_count - 1) % menu_count;
-            if (pressed & PAD_DOWN) menu_sel = (menu_sel + 1) % menu_count;
+            if (pressed & PAD_UP)   { menu_sel = (menu_sel + menu_count - 1) % menu_count; ui_se(0); }
+            if (pressed & PAD_DOWN) { menu_sel = (menu_sel + 1) % menu_count; ui_se(0); }
         }
         if (confirm) {
+            ui_se(1);
             /* Особая цель: пункт «Загрузить» открывает экран сохранений,
                а не прыгает по метке. Титульное меню при этом остаётся на
                экране — если игрок передумает, он вернётся к нему. */
@@ -1294,15 +1657,12 @@ void vm_update(void)
         break;
 
     case S_POEM:
-        if (pressed & PAD_LEFT && (poem_cur & 1))
-            poem_cur--;
-        if (pressed & PAD_RIGHT && !(poem_cur & 1) && poem_cur + 1 < POEM_SLOTS)
-            poem_cur++;
-        if (pressed & PAD_UP && poem_cur >= 2)
-            poem_cur -= 2;
-        if (pressed & PAD_DOWN && poem_cur + 2 < POEM_SLOTS)
-            poem_cur += 2;
+        if (pressed & PAD_LEFT && (poem_cur & 1)) { poem_cur--; ui_se(0); }
+        if (pressed & PAD_RIGHT && !(poem_cur & 1) && poem_cur + 1 < POEM_SLOTS) { poem_cur++; ui_se(0); }
+        if (pressed & PAD_UP && poem_cur >= 2) { poem_cur -= 2; ui_se(0); }
+        if (pressed & PAD_DOWN && poem_cur + 2 < POEM_SLOTS) { poem_cur += 2; ui_se(0); }
         if (confirm) {
+            ui_se(1);
             int w = poem_slot[poem_cur];
             poem_s += poem_appeal(w, 0);
             poem_n += poem_appeal(w, 1);
@@ -1409,6 +1769,7 @@ static void dbg_draw(void)
     font_draw(line, -1, 4, y, Z_DEBUG, 160, 200, 255);
     y += 18;
 
+
     /* Сообщение сохранения: на консоли терминала нет, а знать результат
        надо сразу. Держится три секунды. */
     if (save_msg_left > 0) {
@@ -1488,13 +1849,26 @@ void vm_render(void)
         int x = (SCR_W - w) / 2;
         int y = (SCR_H - lines * 20) / 2;    /* 20 = LINE_STEP из gfx.c */
         if (x < 0) x = 0;
-        font_draw(splash_text, -1, x, y, Z_TEXT,
-                  bg_img.loaded ? 60 : 230,
-                  bg_img.loaded ? 50 : 230,
-                  bg_img.loaded ? 55 : 230);
+        if (splash_black)
+            font_draw(splash_text, -1, x, y, Z_TEXT, 0, 0, 0);
+        else
+            font_draw(splash_text, -1, x, y, Z_TEXT,
+                      bg_img.loaded ? 60 : 230,
+                      bg_img.loaded ? 50 : 230,
+                      bg_img.loaded ? 55 : 230);
         fade_draw(splash_fade);
 #if !VN_RELEASE
     if (dbg_on) dbg_draw();
+#endif
+        return;
+    }
+
+    if (state == S_NAME) {
+        if (bg_img.loaded)
+            img_draw(&bg_img, bg_off_x, bg_off_y, Z_BG);
+        name_draw();
+#if !VN_RELEASE
+        if (dbg_on) dbg_draw();
 #endif
         return;
     }
@@ -1513,33 +1887,37 @@ void vm_render(void)
     for (i = 0; i < CHAR_SLOTS; i++)
         if (ch_on[i]) img_draw(&ch_img[i], ch_x[i], ch_y[i], Z_CHAR);
 
-    /* Титульное меню поверх фона-титульника (его ставит опкод bg до menu). */
+    /* Титульное меню поверх фона-титульника (его ставит опкод bg до menu).
+       Когда открыт загрузчик/настройки/галерея, пункты титульника не
+       рисуем: они просвечивали сквозь панель и налезали на слоты. */
     if (state == S_MENU) {
         /* Нижний пункт всегда на одной высоте: при трёх пунктах список
            начинается со 150, четвёртый поднимает его, а не уводит за
            нижний край экрана. */
         int y = cfg_menu_y;
-        if (menu_title) {
-            int tw = font_strwidth(menu_title);
-            font_draw(menu_title, -1, (SCR_W - tw) / 2, 60, Z_TEXT, 255, 220, 140);
-        }
-        for (i = 0; i < menu_count; i++) {
-            const char *it = menu_item[i];
-            int iw = font_strwidth(it);
-            int ix = cfg_menu_align ? cfg_menu_x : (SCR_W - iw) / 2;
-            int sel = (i == menu_sel);
-            if (sel && cfg_menu_box)
-                box_draw(ix - 14, y - 3, iw + 28, 22, 40, 50, 90, 0, Z_BOX);
-            else if (sel)
-                box_draw(cfg_menu_x - 6, y + 5, 8, 8,
-                         cfg_mark_r, cfg_mark_g, cfg_mark_b, 0, Z_BOX);
-            if (cfg_menu_shadow)
-                font_draw(it, -1, ix + 1, y + 1, Z_TEXT, 40, 20, 30);
-            font_draw(it, -1, ix, y, Z_TEXT,
-                      sel ? cfg_sel_r : cfg_col_r,
-                      sel ? cfg_sel_g : cfg_col_g,
-                      sel ? cfg_sel_b : cfg_col_b);
-            y += cfg_menu_step;
+        if (!menu_on && !settings_active() && !gal_on) {
+            if (menu_title) {
+                int tw = font_strwidth(menu_title);
+                font_draw(menu_title, -1, (SCR_W - tw) / 2, 60, Z_TEXT, 255, 220, 140);
+            }
+            for (i = 0; i < menu_count; i++) {
+                const char *it = menu_item[i];
+                int iw = font_strwidth(it);
+                int ix = cfg_menu_align ? cfg_menu_x : (SCR_W - iw) / 2;
+                int sel = (i == menu_sel);
+                if (sel && cfg_menu_box)
+                    box_draw(ix - 14, y - 3, iw + 28, 22, 40, 50, 90, 0, Z_BOX);
+                else if (sel)
+                    box_draw(cfg_menu_x - 6, y + 5, 8, 8,
+                             cfg_mark_r, cfg_mark_g, cfg_mark_b, 0, Z_BOX);
+                if (cfg_menu_shadow)
+                    font_draw(it, -1, ix + 1, y + 1, Z_TEXT, 40, 20, 30);
+                font_draw(it, -1, ix, y, Z_TEXT,
+                          sel ? cfg_sel_r : cfg_col_r,
+                          sel ? cfg_sel_g : cfg_col_g,
+                          sel ? cfg_sel_b : cfg_col_b);
+                y += cfg_menu_step;
+            }
         }
         fade_draw(fade_level);
         if (gal_on) gal_draw();
@@ -1552,7 +1930,10 @@ void vm_render(void)
         return;
     }
 
-    if (state == S_CHOICE) {
+    if (menu_on || settings_active() || gal_on) {
+        /* Поверх сцены открыт полноэкранный оверлей: реплику и варианты
+           выбора под ним не рисуем, иначе они просвечивают сквозь панель. */
+    } else if (state == S_CHOICE) {
         int y = 70;
         for (i = 0; i < ch_count; i++) {
             box_draw(40, y - 4, 240, 24,
@@ -1628,7 +2009,7 @@ void vm_render(void)
                             Z_TEXT, 230, 230, 245);
     }
 
-    if (state == S_POEM)
+    if (state == S_POEM && !menu_on && !settings_active() && !gal_on)
         poem_draw();
 
     /* Эффекты идут ДО затемнения: иначе fade out гасил бы картинку, а
@@ -1666,14 +2047,48 @@ int vm_can_save(void)
  * Применяет сохранение: прыгает на начало главы и восстанавливает флаги.
  * Состояние экрана НЕ восстанавливается — глава выстроит его сама.
  */
+static u_int find_title(void)
+{
+    u_int i;
+    for (i = 0; i + 4 < code_len; i++) {
+        if (code[i] == OP_TITLE && code[i + 1] == 'T' &&
+            code[i + 2] == 'I' && code[i + 3] == 'T' && code[i + 4] == 'L')
+            return i;
+    }
+    return 0;
+}
+
+void vm_restart_title(void)
+{
+    cur_chunk = -1;                 /* перечитать главу из нового каталога */
+    if (load_chunk(0) < 0) {
+        state = S_END;
+        return;
+    }
+    menu_on = 0;
+    gal_on = 0;
+    fm_on = 0;
+    poem_count = -1;                 /* слова стихов тоже на другом языке */
+    cur_text = NULL;
+    cur_name = NULL;
+    fade_level = 255;
+    fade_target = 255;
+    pc = find_title();
+    title_pc = pc;
+    state = S_RUN;
+}
+
 int vm_load_save(const SaveSlot *s)
 {
-    int chunk = save_chapter_chunk(s->chapter);
+    int chunk = save_chapter_chunk(s->chapter, lang);
     int i;
 
     if (chunk < 0) return -1;
 
     seq_stop();
+    mvag_stop();
+    mcd_stop();
+    mx_stop();
     voice_stop();
 
     for (i = 0; i < MAX_FLAGS && i < SAVE_FLAGS; i++)

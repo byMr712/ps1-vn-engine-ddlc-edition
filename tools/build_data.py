@@ -217,11 +217,19 @@ def build_stickers():
     print(f"ST0..ST{n-1}.TIM чиби-девушки (2 кадра)")
 
 
-def build_poem():
-    """SYS/POEM.BIN: слова мини-игры стихов (poemwords.txt в корне)."""
-    src = os.path.join(ROOT, "poemwords.txt")
+def _fit_utf8(text, maxbytes):
+    """Обрезает строку по границе символа, чтобы не порвать UTF-8."""
+    out = ""
+    for ch in text:
+        if len((out + ch).encode("utf-8")) > maxbytes:
+            break
+        out += ch
+    return out
+
+
+def build_poem_file(src, outname):
     if not os.path.exists(src):
-        print("POEM.BIN: нет poemwords.txt — мини-игра стихов без слов")
+        print(f"{outname}: нет {os.path.basename(src)}")
         return
     words = []
     for line in open(src, encoding="utf-8"):
@@ -238,12 +246,18 @@ def build_poem():
         words.append((parts[0], s_, n_, y_))
     data = bytearray(struct.pack("<H", len(words)))
     for w, s_, n_, y_ in words:
-        b = w.encode("utf-8")[:23]
+        b = _fit_utf8(w, 23).encode("utf-8")
         data += b + bytes(24 - len(b))
         data += bytes([max(0, min(255, s_)), max(0, min(255, n_)),
                        max(0, min(255, y_))])
-    open(out_path(DIR_SYS, "POEM.BIN"), "wb").write(bytes(data))
-    print(f"POEM.BIN  слов {len(words)}")
+    open(out_path(DIR_SYS, outname), "wb").write(bytes(data))
+    print(f"{outname}  слов {len(words)}")
+
+
+def build_poem():
+    """SYS/POEM.BIN и POEM_RU.BIN: слова мини-игры стихов."""
+    build_poem_file(os.path.join(ROOT, "poemwords.txt"), "POEM.BIN")
+    build_poem_file(os.path.join(ROOT, "poemwords_ru.txt"), "POEM_RU.BIN")
 
 
 def build_ui():
@@ -553,6 +567,50 @@ def scan_str(path):
     return frames, w, h
 
 
+def build_music_vag():
+    """music_xa.txt: оригинальные OGG в поток SPU-ADPCM (MUSIC.VAG).
+
+    Возвращает имя -> номер записи в MVAG.IDX (порядок строк манифеста).
+    """
+    manifest = os.path.join(ROOT, "music_xa.txt")
+    bgm_dir = os.path.join(OUT, DIR_BGM)
+    if not os.path.exists(manifest):
+        for f in ("MUSIC.VAG", "MVAG.IDX", "MUSIC.XA", "MUSIC.IDX",
+                  "CDA.IDX", "CDA.RAW", "CDA.TRK"):
+            p = os.path.join(bgm_dir, f)
+            if os.path.exists(p):
+                os.remove(p)
+        return {}
+
+    import subprocess
+    if os.path.isdir(bgm_dir):
+        for f in os.listdir(bgm_dir):
+            if re.fullmatch(r"M\d{3}\.(SEQ|VSQ)", f) or f.startswith("CDA."):
+                os.remove(os.path.join(bgm_dir, f))
+
+    cmd = [sys.executable, os.path.join(ROOT, "tools", "mkmusic_vag.py"),
+           "music_xa.txt", os.path.join("data", DIR_BGM, "MUSIC.VAG"),
+           os.path.join("data", DIR_BGM, "MVAG.IDX")]
+    if os.environ.get("VN_FFMPEG"):
+        cmd += ["--ffmpeg", os.environ["VN_FFMPEG"]]
+    if os.environ.get("VN_PSXAVENC"):
+        cmd += ["--psxavenc", os.environ["VN_PSXAVENC"]]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+    if r.returncode:
+        raise SystemExit(f"mkmusic_vag упал:\n{r.stderr}")
+    print(r.stdout.strip())
+
+    names = {}
+    n = 0
+    for line in open(manifest, encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        names[line.split()[0]] = n
+        n += 1
+    return names
+
+
 def build_music():
     """music.txt:  <имя>  <файл.mid>  [legacy_tick_column]  [loop]"""
     # Remove assets from the old private VSQ/VSB1 pipeline so stale files can
@@ -736,12 +794,12 @@ KNOWN_CMDS = {
     "shake", "flash", "tint", "slide",
     "bg", "bgm", "box", "chapter", "char", "choice", "clear", "end", "fade",
     "goto", "if", "menu", "name", "scene", "se", "set", "splash", "str",
-    "voice", "wait", "poem",
+    "voice", "wait", "poem", "quit", "nameinput", "title",
 }
 
 OPS = dict(END=0, BG=1, CHAR=2, NAME=3, TEXT=4, CLEARBOX=5, WAIT=6,
            FADE=7, BGM=8, SE=9, CHOICE=10, JUMP=11, SET=12, IFJMP=13, BOX=14,
-           STR=15, SPLASH=16, MENU=17, SCENE=18, VOICE=19, CHAPTER=20, FX=21, GALLERY=22, POEM=23)
+           STR=15, SPLASH=16, MENU=17, SCENE=18, VOICE=19, CHAPTER=20, FX=21, GALLERY=22, POEM=23, PRELOAD=24, SPLASH_BLACK=25, QUIT=26, NAMEINPUT=27, TITLE=28)
 
 
 # Пул строк «зашумляется» потоком от xorshift32. Это не шифрование:
@@ -856,6 +914,29 @@ class Compiler:
 
             if line.startswith("@"):
                 self.labels[line[1:].strip()] = len(self.code)
+                # Предзагрузка спрайтов блока, на который ведёт метка.
+                ids, seen = [], set()
+                for raw2 in lines[i:]:
+                    l2 = raw2.strip()
+                    if not l2 or l2.startswith("#"):
+                        continue
+                    if l2.startswith("@") or l2.startswith("goto ") or \
+                       l2.startswith("choice") or l2.startswith("endchoice") or \
+                       l2.startswith("bg ") or l2.startswith("menu") or \
+                       l2.startswith("endmenu"):
+                        break
+                    m2 = re.match(r"char\s+\d+\s+(\S+)", l2)
+                    if m2 and m2.group(1) != "hide":
+                        aid = self.asset(m2.group(1))
+                        if aid not in seen:
+                            seen.add(aid)
+                            ids.append(aid)
+                            if len(ids) >= 5:
+                                break
+                if ids:
+                    self.code += bytes([OPS["PRELOAD"], len(ids)])
+                    for aid in ids:
+                        self.code += struct.pack("<H", aid)
                 continue
 
             m = re.match(r"^(\w+)\b\s*(.*)$", line)
@@ -876,7 +957,32 @@ class Compiler:
                 self._chapter_open = None
 
             if cmd == "bg":
+                self.last_bg = arg
                 self.code += bytes([OPS["BG"]]) + struct.pack("<H", self.asset(arg))
+                # Предзагрузка спрайтов сцены: смотрим вперёд до следующего
+                # фона/метки и кладём TIM-ы в RAM-кэш. Тогда появление
+                # персонажа не читает диск и не морозит музыку.
+                ids, seen = [], set()
+                for raw2 in lines[i:]:
+                    l2 = raw2.strip()
+                    if not l2 or l2.startswith("#"):
+                        continue
+                    if l2.startswith("@") or l2.startswith("goto ") or \
+                       l2.startswith("choice") or l2.startswith("endchoice") or \
+                       l2.startswith("bg "):
+                        break
+                    m2 = re.match(r"char\s+\d+\s+(\S+)", l2)
+                    if m2 and m2.group(1) != "hide":
+                        aid = self.asset(m2.group(1))
+                        if aid not in seen:
+                            seen.add(aid)
+                            ids.append(aid)
+                            if len(ids) >= 5:
+                                break
+                if ids:
+                    self.code += bytes([OPS["PRELOAD"], len(ids)])
+                    for aid in ids:
+                        self.code += struct.pack("<H", aid)
             elif cmd == "char":
                 p = arg.split()
                 slot = int(p[0])
@@ -940,6 +1046,14 @@ class Compiler:
                     frames = dur(p[1] if len(p) > 1 else None, 30)
                     self.code += bytes([OPS["FX"], 3, dirs[p[0]],
                                         frames, 0, 0])
+            elif cmd == "quit":
+                self.code += bytes([OPS["QUIT"]])
+            elif cmd == "nameinput":
+                self.code += bytes([OPS["NAMEINPUT"]])
+            elif cmd == "title":
+                # Магия после опкода позволяет найти титульное меню в
+                # только что загруженной главе другого языка.
+                self.code += bytes([OPS["TITLE"]]) + b"TITL"
             elif cmd == "wait":
                 # wait 90    — кадры развёртки (60 в секунде)
                 # wait 1.5s  — секунды, так понятнее и труднее ошибиться
@@ -1204,7 +1318,8 @@ class Compiler:
                     body.pop()
                 text = "\n".join(body)
                 hold = max(1, min(0xFFFF, round(secs * 60)))   # секунды -> кадры NTSC
-                self.code += bytes([OPS["SPLASH"]]) + \
+                splash_op = OPS["SPLASH_BLACK"] if getattr(self, "last_bg", "") == "white" else OPS["SPLASH"]
+                self.code += bytes([splash_op]) + \
                     struct.pack("<I", self.s(text)) + struct.pack("<H", hold)
             elif cmd == "menu":
                 # menu "Заголовок"
@@ -1273,12 +1388,14 @@ class Compiler:
 
     # Длины опкодов с фиксированным размером
     _FIXED = {0: 1, 1: 3, 2: 8, 19: 3, 20: 5, 21: 6, 22: 3, 3: 5, 4: 5, 5: 1, 6: 3, 7: 3, 8: 2, 9: 2,
-              11: 5, 12: 3, 13: 7, 14: 2, 15: 6, 16: 7, 23: 1}
+              11: 5, 12: 3, 13: 7, 14: 2, 15: 6, 16: 7, 23: 1, 25: 7, 26: 1, 27: 1, 28: 5}
     # Опкоды, после которых приятно рвать главу: экран и так гаснет/чистится
     _SEAM = {5, 7, 1, 15}          # CLEARBOX, FADE, BG, STR
 
     def _instr_size(self, off):
         op = self.code[off]
+        if op == 24:                                  # PRELOAD: count + ids
+            return 2 + 2 * self.code[off + 1]
         if op == 8:                                   # BGM: subcommand-dependent
             sub = self.code[off + 1]
             return {0: 4, 1: 2, 2: 4, 3: 4, 4: 3}.get(sub, 2)
@@ -1295,7 +1412,7 @@ class Compiler:
     def _str_operands(self, off):
         """Позиции 4-байтовых операндов-строк внутри инструкции."""
         op = self.code[off]
-        if op in (3, 4, 16):                          # NAME, TEXT, SPLASH
+        if op in (3, 4, 16, 25):                     # NAME, TEXT, SPLASH, SPLASH_BLACK
             return [off + 1]
         if op == 10:                                  # CHOICE
             return [off + 2 + 8 * k for k in range(self.code[off + 1])]
@@ -1504,6 +1621,10 @@ def update_iso_xml(video_order=None):
             continue
         open_dir(sub, 0)
         for f in files:
+            # CDA.RAW/CDA.TRK — промежуточные файлы для сборщика образа,
+            # в ISO они не идут. CDA.IDX нужен движку.
+            if f in ("CDA.RAW", "CDA.TRK", "CDA.IDX", "MUSIC.XA", "MUSIC.IDX"):
+                continue
             add(f, "data", f"data/{sub}/{f}", 1)
         close_dir(0)
 
@@ -1691,21 +1812,24 @@ def _write_gallery(comp):
           (" ..." if len(table) > 3 else ""))
 
 
-def _write_chapters(comp):
+def _write_chapters(comp_en, comp_ru=None):
     """Таблица глав: SCR/CHAPS.BIN.
 
-    Запись — 32 байта: хеш названия, номер чанка и само название для
-    экрана сохранений. Сохранение ссылается на главу ХЕШЕМ, поэтому
-    вставка новой главы в середину сценария не ломает старые файлы.
+    Запись — 32 байта: хеш названия, номер EN-чанка, номер RU-чанка и
+    само название для экрана сохранений. Английская и русская сборки
+    режут сценарий по-разному, поэтому в одной таблице лежат оба номера:
+    сохранение переносится между языками без пересчёта.
     """
-    table = getattr(comp, "chapter_table", [])
+    table = getattr(comp_en, "chapter_table", [])
     if not table:
         return
+    ru_map = {h: ch for h, ch, _ in getattr(comp_ru, "chapter_table", [])}
     out = bytearray(b"CHAP")
     out += struct.pack("<HH", len(table), 0)
     for h, chunk, title in table:
         name = title.encode("utf-8")[:23]
-        out += struct.pack("<IHH", h, chunk, 0) + name + bytes(24 - len(name))
+        out += struct.pack("<IHH", h, chunk, ru_map.get(h, 0)) + \
+            name + bytes(24 - len(name))
     open(out_path(DIR_SCR, "CHAPS.BIN"), "wb").write(bytes(out))
     print(f"CHAPS.BIN глав {len(table)}: " +
           ", ".join(t for _, _, t in table[:4]) +
@@ -1730,9 +1854,9 @@ def check_buffers():
         (DIR_BGM, "BANK.VAB", 288 * 1024, "vab_buf[] в src/seq.c"),
     ]
     for sub, pattern, cap, where in (
-            (DIR_SCR, r"CH\d\d\.VNS", 96 * 1024, "SCRIPT_MAX в src/main.c"),
+            (DIR_SCR, r"(CH|RU)\d\d\.VNS", 96 * 1024, "SCRIPT_MAX в src/main.c"),
             (DIR_BGM, r"M\d\d\d\.SEQ", 128 * 1024, "seq_buf[] в src/seq.c"),
-            (DIR_ART, r"A\d+\.TIM", 128 * 1024, "TMP_SIZE в src/cd.c")):
+            (DIR_ART, r"A\d+\.TIM", 96 * 1024, "TMP_SIZE в src/cd.c")):
         d = os.path.join(OUT, sub)
         if not os.path.isdir(d):
             continue
@@ -1790,6 +1914,8 @@ def main():
                     help="без отладочных данных: NAMES.DBG в образ не идёт")
     ap.add_argument("--chunk-size", type=int, default=CHUNK_DEFAULT,
                     help=f"целевой размер главы в байтах (по умолч. {CHUNK_DEFAULT})")
+    ap.add_argument("--skip-music", action="store_true",
+                    help="не пересобирать MUSIC.VAG, использовать готовый")
     args = ap.parse_args()
 
     global RELEASE
@@ -1803,7 +1929,21 @@ def main():
     check_scene_limit()
     assets, scenes = discover_assets()
     videos, video_order = build_videos()
-    music = build_music()
+    if args.skip_music and os.path.exists(os.path.join(OUT, DIR_BGM, "MUSIC.VAG")):
+        # Быстрая итерация по графике/сценарию: музыка уже собрана и
+        # проверена, повторное кодирование 170 МБ ничего не меняет.
+        music = {}
+        n = 0
+        for line in open(os.path.join(ROOT, "music_xa.txt"), encoding="utf-8"):
+            line = line.split("#")[0].strip()
+            if not line:
+                continue
+            music[line.split()[0]] = n
+            n += 1
+    else:
+        music = build_music_vag()
+        if not music:
+            music = build_music()
     sfx = build_bank()
     build_save_icon()
 
@@ -1812,27 +1952,44 @@ def main():
     scr = os.path.join(OUT, DIR_SCR)
     if os.path.isdir(scr):
         for f in os.listdir(scr):
-            if re.fullmatch(r"CH\d\d\.VNS", f):
+            if re.fullmatch(r"(CH|RU)\d\d\.VNS", f):
                 os.remove(os.path.join(scr, f))
 
     voices = build_voice()
 
-    comp = Compiler(assets, widths, videos, args.chunk_size, scenes, music,
-                    sfx=sfx,
-                    voices=voices)
-    blobs = comp.compile(
-        os.path.join(ROOT, "script", "main.vns"))
+    def make_compiler():
+        return Compiler(assets, widths, videos, args.chunk_size, scenes, music,
+                        sfx=sfx, voices=voices)
 
-    total = 0
-    _write_chapters(comp)
+    comp = make_compiler()
+    blobs = comp.compile(os.path.join(ROOT, "script", "main.vns"))
+
+    comp_ru = None
+    blobs_ru = []
+    ru_script = os.path.join(ROOT, "script", "main_ru.vns")
+    if os.path.exists(ru_script):
+        comp_ru = make_compiler()
+        blobs_ru = comp_ru.compile(ru_script)
+
+    _write_chapters(comp, comp_ru)
     _write_gallery(comp)
 
+    total = 0
     for i, blob in enumerate(blobs):
         name = f"CH{i:02d}.VNS"
         open(out_path(DIR_SCR, name), "wb").write(blob)
         total += len(blob)
         print(f"{name}  {len(blob)} байт")
-    print(f"сценарий: {len(blobs)} глав(ы), {total} байт всего")
+    print(f"сценарий EN: {len(blobs)} глав(ы), {total} байт всего")
+
+    if comp_ru is not None:
+        total_ru = 0
+        for i, blob in enumerate(blobs_ru):
+            name = f"RU{i:02d}.VNS"
+            open(out_path(DIR_SCR, name), "wb").write(blob)
+            total_ru += len(blob)
+            print(f"{name}  {len(blob)} байт")
+        print(f"сценарий RU: {len(blobs_ru)} глав(ы), {total_ru} байт всего")
 
     update_iso_xml(video_order)
     check_buffers()

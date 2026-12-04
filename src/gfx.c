@@ -434,9 +434,40 @@ static int cp2glyph(int cp)
     return 0;                                                    /* пробел */
 }
 
+/* Подстановка имени игрока. В сценарии имя записано десятью байтами
+   0x01 — столько же места оно занимает при вёрстке. Здесь эта цепочка
+   заменяется настоящим именем; строка не может стать длиннее, чем была
+   при сборке. */
+static char player_buf[1024];
+
+static const char *expand_player(const char *s)
+{
+    const char *name = settings_player_name();
+    char *d = player_buf;
+    char *end = player_buf + sizeof(player_buf) - 1;
+
+    if (!name || !*name)
+        name = settings_lang() ? "Игрок" : "Player";
+
+    while (*s && d < end) {
+        if ((unsigned char)*s == 0x01) {
+            const char *p = name;
+            while ((unsigned char)*s == 0x01)
+                s++;
+            while (*p && d < end)
+                *d++ = *p++;
+        } else {
+            *d++ = *s++;
+        }
+    }
+    *d = 0;
+    return player_buf;
+}
+
 int font_count(const char *s)
 {
     int n = 0, cp;
+    s = expand_player(s);
     while (*s) { s = u8next(s, &cp); n++; }
     return n;
 }
@@ -445,6 +476,7 @@ int font_count(const char *s)
 int font_strwidth(const char *s)
 {
     int cur = 0, max = 0, cp;
+    s = expand_player(s);
     while (*s) {
         s = u8next(s, &cp);
         if (cp == '\n') { if (cur > max) max = cur; cur = 0; continue; }
@@ -458,6 +490,7 @@ int font_strwidth(const char *s)
 int font_lines(const char *s)
 {
     int n = 1, cp;
+    s = expand_player(s);
     while (*s) { s = u8next(s, &cp); if (cp == '\n') n++; }
     return n;
 }
@@ -491,7 +524,7 @@ void font_draw_glyph(int gi, int x, int y, int z, int r, int g, int b)
 void font_draw(const char *s, int maxchars, int x, int y, int z,
                int r, int g, int b)
 {
-    const char *p = s;
+    const char *p = expand_player(s);
     int cx = x, cy = y, drawn = 0, cp, gi;
 
     while (*p && (maxchars < 0 || drawn < maxchars)) {
