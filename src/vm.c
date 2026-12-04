@@ -311,7 +311,7 @@ static void gal_draw(void)
 static void menu_update(u_int pressed)
 {
     int n = card_slot_count();
-    if (n > 4) n = 4;
+    if (n > 6) n = 6;
 
     if (pressed & PAD_UP)   { menu_pick = (menu_pick + n - 1) % n; ui_se(0); }
     if (pressed & PAD_DOWN) { menu_pick = (menu_pick + 1) % n; ui_se(0); }
@@ -322,16 +322,16 @@ static void menu_update(u_int pressed)
 static void menu_draw(void)
 {
     char line[64];
-    int i, y = 60, n = card_slot_count();
+    int i, y = 58, n = card_slot_count();
     if (n > 4) n = 4;
 
     /* Высота под заголовок и четыре строки. Раньше окно было выше из-за
        подсказки внизу, и она налезала на текстовое окно игры. */
-    box_draw(24, 40, 272, 116, 8, 10, 34, 0, Z_BOX);
-    box_draw(24, 40, 272, 116, 8, 10, 34, 0, Z_BOX);
+    box_draw(24, 34, 272, 158, 8, 10, 34, 0, Z_BOX);
+    box_draw(24, 34, 272, 158, 8, 10, 34, 0, Z_BOX);
 
     font_draw(menu_on == 1 ? "SAVE" : "LOAD",
-              -1, 36, 44, Z_TEXT, 255, 220, 120);
+              -1, 36, 40, Z_TEXT, 255, 220, 120);
 
     for (i = 0; i < n; i++) {
         int sel = (i == menu_pick);

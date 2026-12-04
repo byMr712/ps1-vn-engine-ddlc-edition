@@ -110,7 +110,7 @@ int card_last_error(void) { return last_err; }
 #define O_WRONLY   0x0002
 #define O_CREAT    0x0200
 
-#define CARD_SLOTS  4
+#define CARD_SLOTS  6
 /* Запись сохранения — 300 байт (256 флагов плюс служебная часть), то есть
    три кадра на слот. */
 #define SLOT_FRAMES 3
