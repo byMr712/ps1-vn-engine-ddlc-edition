@@ -253,7 +253,7 @@ void stickers_draw(u_int now)
     if (!st_ready) return;
     for (g = 0; g < 3; g++) {
         int x = 24 + g * 50;
-        int y = 152;
+        int y = 166;
         int frame = 0, off = 0;
         if (st_start[g]) {
             u_int el = now - st_start[g];
