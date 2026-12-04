@@ -748,7 +748,7 @@ or those easily disturbed.
 endsplash
 
 @title
-bgm play ddlc_main loop
+bgm play theme loop
 bg ddlc_title
 menu ""
   "NEW GAME" -> newgame
