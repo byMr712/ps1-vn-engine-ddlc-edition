@@ -103,6 +103,7 @@ int main(void)
        XA-фильтра и от того, как ядро разбирает XA. */
     mcd_open("\\DATA\\BGM\\CDA.IDX;1");
     mvag_open("\\DATA\\BGM\\MUSIC.VAG;1", "\\DATA\\BGM\\MVAG.IDX;1");
+    sfx_open("\\DATA\\BGM\\SFX.VAG;1", "\\DATA\\BGM\\SFX.IDX;1");
 
     /* Таблица глав нужна сохранениям. Без неё игра работает, но
        сохраняться будет некуда. */

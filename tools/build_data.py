@@ -718,6 +718,47 @@ def build_bank():
     return sfx
 
 
+def build_sfx():
+    """sfx.txt -> data/BGM/SFX.VAG + SFX.IDX. Возвращает имена -> номера.
+
+    Звуки DDLC не влезают в BANK.VAB (тот почти целиком занимает SPU),
+    поэтому лежат отдельным банком и читаются с CD перед проигрыванием.
+    Номера начинаются со 128, чтобы не пересечься с сэмплами VAB.
+    """
+    import subprocess
+    manifest = os.path.join(ROOT, "sfx.txt")
+    ids = {}
+    if not os.path.exists(manifest):
+        return ids
+
+    n = 0
+    for line in open(manifest, encoding="utf-8"):
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        p = line.split()
+        if len(p) >= 2:
+            ids[p[0]] = 128 + n
+            n += 1
+
+    vag = out_path(DIR_BGM, "SFX.VAG")
+    idx = out_path(DIR_BGM, "SFX.IDX")
+    have_src = os.path.isdir(os.path.join(ROOT, "local", "sfx"))
+    if not have_src and os.path.exists(vag) and os.path.exists(idx):
+        print(f"SFX.VAG  {os.path.getsize(vag) // 1024} КБ (готовый)")
+        return ids
+
+    cmd = [sys.executable, os.path.join(ROOT, "tools", "mksfx.py"),
+           "sfx.txt", vag, idx]
+    if os.environ.get("VN_FFMPEG"):
+        cmd += ["--ffmpeg", os.environ["VN_FFMPEG"]]
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+    if r.returncode:
+        raise SystemExit(f"mksfx упал:\n{r.stderr}")
+    print(r.stdout.strip())
+    return ids
+
+
 def build_videos():
     """videos.txt:  <имя>  <файл.str>"""
     path = os.path.join(ROOT, "videos.txt")
@@ -793,13 +834,15 @@ KNOWN_CMDS = {
     "gallery",
     "shake", "flash", "tint", "slide",
     "bg", "bgm", "box", "chapter", "char", "choice", "clear", "end", "fade",
-    "goto", "if", "menu", "name", "scene", "se", "set", "splash", "str",
+    "goto", "if", "ifge", "iflt", "ifne", "inc",
+    "menu", "name", "scene", "se", "set", "splash", "str",
     "voice", "wait", "poem", "quit", "nameinput", "title",
 }
 
 OPS = dict(END=0, BG=1, CHAR=2, NAME=3, TEXT=4, CLEARBOX=5, WAIT=6,
            FADE=7, BGM=8, SE=9, CHOICE=10, JUMP=11, SET=12, IFJMP=13, BOX=14,
-           STR=15, SPLASH=16, MENU=17, SCENE=18, VOICE=19, CHAPTER=20, FX=21, GALLERY=22, POEM=23, PRELOAD=24, SPLASH_BLACK=25, QUIT=26, NAMEINPUT=27, TITLE=28)
+           STR=15, SPLASH=16, MENU=17, SCENE=18, VOICE=19, CHAPTER=20, FX=21, GALLERY=22, POEM=23, PRELOAD=24, SPLASH_BLACK=25, QUIT=26, NAMEINPUT=27, TITLE=28,
+           IFGE=29, IFLT=30, IFNE=31, INC=32)
 
 
 # Пул строк «зашумляется» потоком от xorshift32. Это не шифрование:
@@ -1131,6 +1174,7 @@ class Compiler:
             elif cmd == "bgm":
                 # Нормальный BGM-интерфейс:
                 #   bgm play <name> [loop|once]
+                #   bgm queue <name> [loop|once]
                 #   bgm stop
                 #   bgm fadeout <frames>
                 #   bgm fadein <frames>
@@ -1146,6 +1190,13 @@ class Compiler:
                     if len(p) >= 3 and p[2].lower() not in ("loop", "once"):
                         raise SystemExit("bgm play: ожидается loop или once")
                     self.code += bytes([OPS["BGM"], 0, self.music[p[1]], loop])
+                elif sub == "queue":
+                    if len(p) < 2 or p[1] not in self.music:
+                        raise SystemExit(f"bgm queue: неизвестный трек '{p[1] if len(p) > 1 else ''}'")
+                    loop = 1 if len(p) < 3 or p[2].lower() == "loop" else 0
+                    if len(p) >= 3 and p[2].lower() not in ("loop", "once"):
+                        raise SystemExit("bgm queue: ожидается loop или once")
+                    self.code += bytes([OPS["BGM"], 5, self.music[p[1]], loop])
                 elif sub == "stop":
                     self.code += bytes([OPS["BGM"], 1])
                 elif sub in ("fadeout", "fadein"):
@@ -1238,18 +1289,22 @@ class Compiler:
             elif cmd == "se":
                 # se <имя из instruments.txt> либо se <номер сэмпла>
                 a = arg.strip()
-                if a in self.sfx:
+                if a == "stop":
+                    # 0xFF - заглушить звуковые эффекты (stop sound).
+                    self.code += bytes([OPS["SE"], 0xFF])
+                elif a in self.sfx:
                     idx = self.sfx[a]
+                    self.code += bytes([OPS["SE"], idx])
                 elif a.isdigit():
                     idx = int(a)
+                    if not 0 <= idx <= 255:
+                        raise SystemExit(f"se {a}: номер сэмпла {idx} вне 0..255")
+                    self.code += bytes([OPS["SE"], idx])
                 else:
                     raise SystemExit(
                         f"неизвестный звук '{a}' — нужна строка "
                         f"«sfx {a} <сэмпл>» в instruments.txt")
-                if not 0 <= idx <= 255:
-                    raise SystemExit(f"se {a}: номер сэмпла {idx} вне 0..255")
-                self.code += bytes([OPS["SE"], idx])
-            elif cmd in ("set", "if"):
+            elif cmd in ("set", "if", "ifge", "iflt", "ifne"):
                 p = arg.split()
 
                 # Номер флага и значение занимают по байту в опкоде.
@@ -1267,9 +1322,21 @@ class Compiler:
 
                 if cmd == "set":
                     self.code += bytes([OPS["SET"], fl, val])
-                else:                    # if <флаг> <знач> goto <метка>
+                elif cmd == "if":        # if <флаг> <знач> goto <метка>
                     self.code += bytes([OPS["IFJMP"], fl, val])
                     self.label_ref(p[3])
+                else:                    # ifge/iflt/ifne <флаг> <знач> goto <метка>
+                    self.code += bytes([OPS[cmd.upper()], fl, val])
+                    self.label_ref(p[3])
+            elif cmd == "inc":
+                p = arg.split()
+                fl = int(p[0])
+                delta = int(p[1]) if len(p) > 1 else 1
+                if not 0 <= fl <= 255:
+                    raise SystemExit(f"inc: номер флага {fl} вне диапазона 0..255")
+                if not -128 <= delta <= 127:
+                    raise SystemExit(f"inc: приращение {delta} вне диапазона -128..127")
+                self.code += bytes([OPS["INC"], fl, delta & 0xFF])
             elif cmd == "goto":
                 self.code += bytes([OPS["JUMP"]])
                 self.label_ref(arg)
@@ -1284,20 +1351,23 @@ class Compiler:
                         continue
                     if o.lower() == "endchoice":
                         break
-                    mm = re.match(r'^"(.*)"\s*->\s*(\w+)$', o)
+                    mm = re.match(r'^"(.*)"\s*->\s*(\w+)(?:\s*\|\s*(\d+)\s+(\d+))?$', o)
                     if not mm:
                         raise SystemExit(f"плохая строка выбора: {o}")
-                    opts.append((mm.group(1), mm.group(2)))
+                    cond = (int(mm.group(3)), int(mm.group(4))) \
+                        if mm.group(3) is not None else (0xFF, 0)
+                    opts.append((mm.group(1), mm.group(2), cond))
                 if not 1 <= len(opts) <= 4:
                     raise SystemExit("choice: нужно от 1 до 4 вариантов")
                 self.code += bytes([OPS["CHOICE"], len(opts)])
-                for txt, lbl in opts:
+                for txt, lbl, cond in opts:
                     self.code += struct.pack("<I", self.s(txt))
                     # В выборе особых слов НЕТ: load и gallery здесь —
                     # обычные метки. Особые цели понимает только меню, и
                     # если пустить их сюда, движок прыгнет по
                     # несуществующему адресу.
                     self.label_ref(lbl)
+                    self.code += bytes([cond[0], cond[1]])
             elif cmd == "splash":
                 # splash <секунды>
                 #   строка 1
@@ -1339,8 +1409,8 @@ class Compiler:
                     if not mm:
                         raise SystemExit(f"плохая строка меню: {o}")
                     opts.append((mm.group(1), mm.group(2)))
-                if not 1 <= len(opts) <= 4:
-                    raise SystemExit("menu: нужно от 1 до 4 пунктов")
+                if not 1 <= len(opts) <= 8:
+                    raise SystemExit("menu: нужно от 1 до 8 пунктов")
                 self.code += bytes([OPS["MENU"]]) + struct.pack("<I", self.s(title)) + \
                     bytes([len(opts)])
                 for txt, lbl in opts:
@@ -1357,6 +1427,9 @@ class Compiler:
                         # сценарии быть не может — старший байт хранит
                         # номер главы, а их не больше сотни.
                         self.code += struct.pack("<I", 0xFFFFFFFF)
+                    elif lbl == "help":
+                        # Четвёртое особое слово: экран помощи.
+                        self.code += struct.pack("<I", 0xFFFFFFFC)
                     else:
                         self.label_ref(lbl)
             else:
@@ -1388,7 +1461,8 @@ class Compiler:
 
     # Длины опкодов с фиксированным размером
     _FIXED = {0: 1, 1: 3, 2: 8, 19: 3, 20: 5, 21: 6, 22: 3, 3: 5, 4: 5, 5: 1, 6: 3, 7: 3, 8: 2, 9: 2,
-              11: 5, 12: 3, 13: 7, 14: 2, 15: 6, 16: 7, 23: 1, 25: 7, 26: 1, 27: 1, 28: 5}
+              11: 5, 12: 3, 13: 7, 14: 2, 15: 6, 16: 7, 23: 1, 25: 7, 26: 1, 27: 1, 28: 5,
+              29: 7, 30: 7, 31: 7, 32: 3}
     # Опкоды, после которых приятно рвать главу: экран и так гаснет/чистится
     _SEAM = {5, 7, 1, 15}          # CLEARBOX, FADE, BG, STR
 
@@ -1398,9 +1472,9 @@ class Compiler:
             return 2 + 2 * self.code[off + 1]
         if op == 8:                                   # BGM: subcommand-dependent
             sub = self.code[off + 1]
-            return {0: 4, 1: 2, 2: 4, 3: 4, 4: 3}.get(sub, 2)
+            return {0: 4, 1: 2, 2: 4, 3: 4, 4: 3, 5: 4}.get(sub, 2)
         if op == 10:                                  # CHOICE
-            return 2 + 8 * self.code[off + 1]
+            return 2 + 10 * self.code[off + 1]
         if op == 17:                                  # MENU
             return 6 + 8 * self.code[off + 5]
         if op == 18:                          # SCENE: 3 + по 2 байта на кадр
@@ -1415,7 +1489,7 @@ class Compiler:
         if op in (3, 4, 16, 25):                     # NAME, TEXT, SPLASH, SPLASH_BLACK
             return [off + 1]
         if op == 10:                                  # CHOICE
-            return [off + 2 + 8 * k for k in range(self.code[off + 1])]
+            return [off + 2 + 10 * k for k in range(self.code[off + 1])]
         if op == 17:                                  # MENU
             return [off + 1] + [off + 6 + 8 * k
                                 for k in range(self.code[off + 5])]
@@ -1945,6 +2019,7 @@ def main():
         if not music:
             music = build_music()
     sfx = build_bank()
+    sfx.update(build_sfx())
     build_save_icon()
 
     # Убираем главы прошлой сборки: их могло стать меньше, и лишние

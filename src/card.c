@@ -291,6 +291,36 @@ int card_load_slot(int chan, const char *name, int slot,
     return 0;
 }
 
+/* Читает все слоты одним обращением к карте. Раньше экран загрузки
+   открывался медленно: card_load_slot для каждого из шести слотов
+   заново открывал и читал файл карты. Здесь file_fetch один, дальше
+   слоты просто вынимаются из уже прочитанного буфера. */
+int card_load_slots(int chan, const char *name, void *recs, int rec_size,
+                    int count, u_char *used)
+{
+    int i;
+
+    if (rec_size <= 0 || rec_size > FRAME * SLOT_FRAMES || count < 0)
+        return -1;
+    if (count > CARD_SLOTS)
+        count = CARD_SLOTS;
+
+    if (card_fetch(chan, name) != FETCH_OK) {
+        for (i = 0; i < count; i++)
+            if (used) used[i] = 0;
+        return -1;
+    }
+
+    for (i = 0; i < count; i++) {
+        const u_char *p = file_buf + FRAME * (2 + i * SLOT_FRAMES);
+        int ok = memcmp(p, "VNSV", 4) == 0;
+        if (used) used[i] = ok ? 1 : 0;
+        if (ok)
+            memcpy((u_char *)recs + i * rec_size, p, rec_size);
+    }
+    return 0;
+}
+
 int card_slot_count(void) { return CARD_SLOTS; }
 
 /* Глобальный кадр: меняется один он, слоты не страдают. */

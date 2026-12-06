@@ -288,9 +288,32 @@ void ui_draw_box(int x, int y)
     img_draw_ex(&ui_box_img, x, y, Z_BOX, 128, 128, 128, -1);
 }
 
+static void img_draw_rect(const VN_IMG *img, int x, int y,
+                          int sx0, int sy0, int w, int h, int z,
+                          int r, int g, int b, int abr);
+
 void ui_draw_name(int x, int y)
 {
     img_draw_ex(&ui_name_img, x, y, Z_BOX, 128, 128, 128, -1);
+}
+
+/* Плашка имени произвольной длины: края по 12 px как есть, середина
+   повторяется. Вызывать только при ui_ready(). */
+void ui_draw_name_w(int x, int y, int w)
+{
+    const int cap = 12;
+    int tw = ui_name_img.w;
+
+    if (!ui_name_img.loaded) return;
+    if (w < cap * 2 + 4) w = cap * 2 + 4;
+    if (w > tw) w = tw;
+
+    img_draw_rect(&ui_name_img, x, y, 0, 0, cap, ui_name_img.h,
+                  Z_BOX, 128, 128, 128, -1);
+    img_draw_rect(&ui_name_img, x + cap, y, cap, 0,
+                  w - cap * 2, ui_name_img.h, Z_BOX, 128, 128, 128, -1);
+    img_draw_rect(&ui_name_img, x + w - cap, y, tw - cap, 0,
+                  cap, ui_name_img.h, Z_BOX, 128, 128, 128, -1);
 }
 
 void img_draw(const VN_IMG *img, int x, int y, int z)
@@ -298,30 +321,32 @@ void img_draw(const VN_IMG *img, int x, int y, int z)
     img_draw_ex(img, x, y, z, 128, 128, 128, 0);
 }
 
-void img_draw_ex(const VN_IMG *img, int x, int y, int z,
-                 int r, int g, int b, int abr)
+/* Рисует прямоугольный кусок картинки из (sx0,sy0) размером w*h. */
+static void img_draw_rect(const VN_IMG *img, int x, int y,
+                          int sx0, int sy0, int w, int h, int z,
+                          int r, int g, int b, int abr)
 {
     int ppw, sx, sy;
 
     if (!img || !img->loaded) return;
     ppw = px_per_hword(img->mode);
 
-    for (sy = 0; sy < img->h; ) {
-        int v  = img->v + sy;
+    for (sy = 0; sy < h; ) {
+        int v  = img->v + sy0 + sy;
         int py = img->tpy + (v & ~255);
         int vv = v & 255;
         int hh = 256 - vv;
-        if (hh > img->h - sy) hh = img->h - sy;
+        if (hh > h - sy) hh = h - sy;
 
-        for (sx = 0; sx < img->w; ) {
-            int u  = img->u + sx;
+        for (sx = 0; sx < w; ) {
+            int u  = img->u + sx0 + sx;
             int px = img->tpx + (u >> 8) * (256 / ppw);
             int uu = u & 255;
             int ww = 256 - uu;
             SPRT     *s;
             DR_TPAGE *tp;
 
-            if (ww > img->w - sx) ww = img->w - sx;
+            if (ww > w - sx) ww = w - sx;
 
             s  = (SPRT *)gfx_alloc(sizeof(SPRT));
             tp = (DR_TPAGE *)gfx_alloc(sizeof(DR_TPAGE));
@@ -350,6 +375,13 @@ void img_draw_ex(const VN_IMG *img, int x, int y, int z,
         }
         sy += hh;
     }
+}
+
+void img_draw_ex(const VN_IMG *img, int x, int y, int z,
+                 int r, int g, int b, int abr)
+{
+    if (!img || !img->loaded) return;
+    img_draw_rect(img, x, y, 0, 0, img->w, img->h, z, r, g, b, abr);
 }
 
 void box_draw(int x, int y, int w, int h, int r, int g, int b, int abr, int z)
@@ -440,6 +472,42 @@ static int cp2glyph(int cp)
    при сборке. */
 static char player_buf[1024];
 
+/* Имена, зависящие от маршрута. Маркер 0x02 <код> ставит импортёр,
+   потому что текст в сценарии общий для всех веток. */
+static const char *route_text(int code)
+{
+    int ru = settings_lang() != 0;
+    int v;
+
+    switch (code) {
+    case 1:                             /* ch2_winner */
+        v = vm_get_flag(35);
+        if (v == 1) return ru ? "Нацуки" : "Natsuki";
+        return ru ? "Юри" : "Yuri";
+    case 2:                             /* ch4_name */
+        v = vm_get_flag(72);
+        if (v == 1) return ru ? "Нацуки" : "Natsuki";
+        if (v == 3) return ru ? "Моника" : "Monika";
+        if (v == 4) return ru ? "Саёри" : "Sayori";
+        return ru ? "Юри" : "Yuri";
+    case 3:                             /* s_name */
+        return ru ? "Саёри" : "Sayori";
+    case 4:                             /* имя игрока / пользователя */
+        return settings_player_name();
+    case 5:                             /* basedir */
+        return "C:\\Games\\DDLC";
+    case 6:                             /* gtext */
+    case 7:                             /* ntext */
+        return "~~~~~~";
+    case 8:                             /* unfairto */
+        v = vm_get_flag(35);
+        if (v == 0) return ru ? "Юри" : "Yuri";
+        return ru ? "Саёри" : "Sayori";
+    default:
+        return "";
+    }
+}
+
 static const char *expand_player(const char *s)
 {
     const char *name = settings_player_name();
@@ -452,8 +520,16 @@ static const char *expand_player(const char *s)
     while (*s && d < end) {
         if ((unsigned char)*s == 0x01) {
             const char *p = name;
+            if (!*p) {
+                p = settings_lang() ? "Игрок" : "Player";
+            }
             while ((unsigned char)*s == 0x01)
                 s++;
+            while (*p && d < end)
+                *d++ = *p++;
+        } else if ((unsigned char)*s == 0x02 && s[1]) {
+            const char *p = route_text((unsigned char)s[1]);
+            s += 2;
             while (*p && d < end)
                 *d++ = *p++;
         } else {

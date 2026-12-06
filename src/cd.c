@@ -351,3 +351,57 @@ u_long *cd_load(const char *path, int *size)
 {
     return cd_load_to(path, tmpbuf, TMP_SIZE, size);
 }
+
+/* ------------------------------------------------------------------ */
+/* Чтение куска из файла, открытого один раз                           */
+
+/* Банк SFX читается по одному звуку перед воспроизведением. Каталог
+   ISO9660 при этом ищется один раз, а не на каждый звук. */
+static CdlFILE sub_file;
+static int     sub_ready;
+
+int cd_file_open(const char *path)
+{
+    sub_ready = CdSearchFile(&sub_file, (char *)path) ? 1 : 0;
+    return sub_ready ? 0 : -1;
+}
+
+u_long *cd_file_read(int offset, void *dst, int bytes)
+{
+    CdlLOC loc;
+    int base, sectors, attempt;
+
+    cd_err = CD_ERR_NONE;
+    if (!sub_ready || offset < 0 || bytes <= 0 || (offset % 2048) != 0)
+        return NULL;
+
+    /* Смещения в банке выровнены на сектор, поэтому читаем без сдвига. */
+    base = CdPosToInt(&sub_file.pos) + offset / 2048;
+    sectors = (bytes + 2047) / 2048;
+    if ((int)(sectors * 2048) > TMP_SIZE)
+        return NULL;
+
+    mx_pause_load();
+    mcd_pause_load();
+    mvag_pause_load();
+    voice_stop();
+
+    for (attempt = 0; attempt < 4; attempt++) {
+        CdIntToPos(base, &loc);
+        CdControl(CdlSetloc, (u_char *)&loc, 0);
+        CdRead(sectors, (u_long *)dst, CdlModeSpeed);
+        if (cd_wait_read() >= 0) {
+            mx_resume_load();
+            mcd_resume_load();
+            mvag_resume_load();
+            return (u_long *)dst;
+        }
+        CdControl(CdlPause, 0, 0);
+    }
+
+    cd_err = CD_ERR_READ;
+    mx_resume_load();
+    mcd_resume_load();
+    mvag_resume_load();
+    return NULL;
+}

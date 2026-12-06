@@ -15,8 +15,8 @@ volume    DDLCDEMO
 # Р С•РЎвЂћР С•РЎР‚Р СР В»Р ВµР Р…Р С‘Р Вµ Р СР ВµР Р…РЎР‹ (РЎвЂљР ВµРЎРѓРЎвЂљ DDLC)
 menu_align left
 menu_x 8
-menu_y 128
-menu_step 24
+menu_y 112
+menu_step 22
 menu_box 0
 menu_shadow 1
 menu_mark 233 105 150

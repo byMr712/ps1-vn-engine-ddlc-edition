@@ -58,6 +58,10 @@
 					<file name="CH36.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH36.VNS" />
 					<file name="CH37.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH37.VNS" />
 					<file name="CH38.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH38.VNS" />
+					<file name="CH39.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH39.VNS" />
+					<file name="CH40.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH40.VNS" />
+					<file name="CH41.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH41.VNS" />
+					<file name="CH42.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH42.VNS" />
 					<file name="CHAPS.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CHAPS.BIN" />
 					<file name="GAL.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/GAL.BIN" />
 					<file name="RU00.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU00.VNS" />
@@ -103,11 +107,18 @@
 					<file name="RU40.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU40.VNS" />
 					<file name="RU41.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU41.VNS" />
 					<file name="RU42.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU42.VNS" />
+					<file name="RU43.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU43.VNS" />
+					<file name="RU44.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU44.VNS" />
+					<file name="RU45.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU45.VNS" />
+					<file name="RU46.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU46.VNS" />
+					<file name="RU47.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU47.VNS" />
 				</dir>
 				<dir name="BGM">
 					<file name="BANK.VAB" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/BANK.VAB" />
 					<file name="MUSIC.VAG" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/MUSIC.VAG" />
 					<file name="MVAG.IDX" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/MVAG.IDX" />
+					<file name="SFX.IDX" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/SFX.IDX" />
+					<file name="SFX.VAG" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/SFX.VAG" />
 				</dir>
 				<dir name="SYS">
 					<file name="FONT.TIM" type="data" source="${PROJECT_SOURCE_DIR}/data/SYS/FONT.TIM" />

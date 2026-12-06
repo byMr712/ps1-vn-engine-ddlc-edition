@@ -12,7 +12,8 @@ enum {
     OP_WAIT, OP_FADE, OP_BGM, OP_SE, OP_CHOICE, OP_JUMP,
     OP_SET, OP_IFJMP, OP_BOX, OP_STR, OP_SPLASH, OP_MENU, OP_SCENE,
     OP_VOICE, OP_CHAPTER, OP_FX, OP_GALLERY, OP_POEM, OP_PRELOAD,
-    OP_SPLASH_BLACK, OP_QUIT, OP_NAMEINPUT, OP_TITLE
+    OP_SPLASH_BLACK, OP_QUIT, OP_NAMEINPUT, OP_TITLE,
+    OP_IFGE, OP_IFLT, OP_IFNE, OP_INC
 };
 
 enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU,
@@ -25,9 +26,8 @@ enum { S_RUN, S_TEXT, S_WAIT, S_FADE, S_CHOICE, S_END, S_SPLASH, S_MENU,
 #define BOX_H   68
 #define TXT_X   36
 #define TXT_Y  178
-#define NAME_X  74
 #define NAME_Y  153
-#define NAME_IMG_X 63
+#define NAME_IMG_X BOX_X
 #define NAME_IMG_Y 152
 /* Скорость печати в 1/256 символа за кадр: целыми символами медленнее
    одного за кадр (60 симв/с) не сделать, а в новеллах читают заметно
@@ -65,6 +65,21 @@ static int    box_visible = 1;
 
 static int    wait_left;
 static int    fade_level, fade_target, fade_step;
+
+/* Управление как в PSP-порте: Triangle — пауза, Circle — авто,
+   Square — пропуск, Start — скрыть текстовое окно. */
+static int    pause_on, pause_pick;
+static int    help_on;
+static int    auto_on, skip_on;
+static int    auto_wait, skip_wait;
+static int    textbox_hidden;
+static int    quit_requested;
+
+/* Отложенный трек: queue music в DDLC запускает его, когда текущий
+   нелинейный трек доиграет. Для зацикленных треков он не наступит —
+   так же, как в оригинале. */
+static int    bgm_queue = -1;
+static int    bgm_queue_loop;
 
 static const char *ch_str[MAX_CHOICES];
 static u_int  ch_target[MAX_CHOICES];
@@ -154,22 +169,27 @@ static u_char   menu_used[MENU_SLOTS];
 
 /* Перечитывает слоты с карты. Делается при открытии экрана, а не каждый
    кадр: обращение к карте не бесплатное. */
+/* Слоты держим в памяти: экран загрузки не должен каждый раз читать карту. */
+static int menu_cache;
+
 static void menu_refresh(void)
 {
     int i, n = card_slot_count();
     if (n > MENU_SLOTS) n = MENU_SLOTS;
 
-    for (i = 0; i < MENU_SLOTS; i++)
+    for (i = 0; i < MENU_SLOTS; i++) {
         menu_used[i] = 0;
-
-    for (i = 0; i < n; i++) {
-        menu_used[i] = (card_load_slot(0, SAVE_FILE, i,
-                                       &menu_slots[i],
-                                       sizeof(SaveSlot)) == 0);
         /* Данные с карты недоверенные: повреждённая запись без нуля в
            конце названия увела бы sprintf далеко за буфер строки. */
         menu_slots[i].title[SAVE_TITLE - 1] = 0;
     }
+
+    /* Один card_fetch на весь список: открытие экрана загрузки больше
+       не ждёт шесть отдельных обращений к карте памяти. */
+    menu_cache = (card_load_slots(0, SAVE_FILE, menu_slots,
+                                  sizeof(SaveSlot), n, menu_used) == 0);
+    for (i = 0; i < MENU_SLOTS; i++)
+        menu_slots[i].title[SAVE_TITLE - 1] = 0;
 }
 
 static void menu_open(int mode)
@@ -182,7 +202,10 @@ static void menu_open(int mode)
     }
     menu_on = mode;
     menu_pick = 0;
-    menu_refresh();
+    /* Список уже прочитан при старте; повторно идём на карту только
+       если её не было или после сохранения. */
+    if (!menu_cache)
+        menu_refresh();
 }
 
 static void menu_confirm(void)
@@ -213,6 +236,8 @@ static void menu_confirm(void)
             return;
         }
         settings_save();      /* заодно имя игрока и язык */
+        menu_slots[menu_pick] = slot;
+        menu_used[menu_pick] = 1;
         save_note(tr("saved", "сохранено"));
         menu_on = 0;
         return;
@@ -348,6 +373,114 @@ static void menu_update(u_int pressed)
     if (pressed & (PAD_CANCEL | PAD_SELECT)) { ui_se(0); menu_on = 0; }
 }
 
+/* ---------------- пауза (Triangle), как в PSP-порте ---------------- */
+
+#define PAUSE_ITEMS 7
+
+static void pause_update(u_int pressed)
+{
+    if (pressed & PAD_UP) {
+        pause_pick = (pause_pick + PAUSE_ITEMS - 1) % PAUSE_ITEMS;
+        ui_se(0);
+    }
+    if (pressed & PAD_DOWN) {
+        pause_pick = (pause_pick + 1) % PAUSE_ITEMS;
+        ui_se(0);
+    }
+    if (pressed & (PAD_CANCEL | PAD_TRIANGLE)) {
+        ui_se(0);
+        pause_on = 0;
+        return;
+    }
+    if (pressed & PAD_CONFIRM) {
+        ui_se(1);
+        switch (pause_pick) {
+        case 0: pause_on = 0; break;                  /* продолжить */
+        case 1: pause_on = 0; menu_open(1); break;    /* сохранить */
+        case 2: pause_on = 0; menu_open(2); break;    /* загрузить */
+        case 3: pause_on = 0; settings_open(); break; /* настройки */
+        case 4: pause_on = 0; help_on = 1; break;     /* помощь */
+        case 5: pause_on = 0; vm_restart_title(); break;
+        case 6: pause_on = 0; quit_requested = 1; state = S_END; break;
+        }
+    }
+}
+
+static void pause_draw(void)
+{
+    static const char *en[PAUSE_ITEMS] = {
+        "RESUME", "SAVE", "LOAD", "SETTINGS", "HELP", "MAIN MENU", "QUIT"
+    };
+    static const char *ru[PAUSE_ITEMS] = {
+        "ПРОДОЛЖИТЬ", "СОХРАНИТЬ", "ЗАГРУЗИТЬ", "НАСТРОЙКИ",
+        "ПОМОЩЬ", "ГЛАВНОЕ МЕНЮ", "ВЫХОД"
+    };
+    const char **items = settings_lang() ? ru : en;
+    int i;
+
+    for (i = 0; i < PAUSE_ITEMS; i++)
+        if (i == pause_pick)
+            box_draw(30, 69 + i * 20, 260, 19, 255, 189, 225, -1, Z_BOX);
+
+    box_draw(22, 32, 276, 182, 255, 244, 250, -1, Z_BOX);
+    box_draw(18, 28, 284, 190, 255, 189, 225, -1, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+
+    font_draw(settings_lang() ? "ПАУЗА" : "PAUSED",
+              -1, 34, 40, Z_TEXT, 214, 51, 132);
+    for (i = 0; i < PAUSE_ITEMS; i++) {
+        int y = 72 + i * 20;
+        font_draw(items[i], -1, 40, y, Z_TEXT,
+                  i == pause_pick ? 90 : 60,
+                  i == pause_pick ? 20 : 30,
+                  i == pause_pick ? 60 : 45);
+    }
+}
+
+/* ---------------- помощь по управлению ---------------- */
+
+static void help_update(u_int pressed)
+{
+    if (pressed & (PAD_CANCEL | PAD_CONFIRM | PAD_TRIANGLE | PAD_START))
+        help_on = 0;
+}
+
+static void help_draw(void)
+{
+    static const char *en[] = {
+        "CONTROLS",
+        "Cross    - confirm / next",
+        "Circle   - back / auto",
+        "Square   - skip text",
+        "Triangle - pause menu",
+        "Start/R1 - hide textbox",
+        "Left/Right - page in menus",
+        "Circle / Cross - close help",
+    };
+    static const char *ru[] = {
+        "УПРАВЛЕНИЕ",
+        "Крест      - подтвердить / далее",
+        "Круг       - назад / авто",
+        "Квадрат    - пропуск текста",
+        "Треугольник - меню паузы",
+        "Start/R1   - скрыть текст",
+        "Влево/Вправо - страницы меню",
+        "Круг / Крест - закрыть помощь",
+    };
+    const char **lines = settings_lang() ? ru : en;
+    int i, n = 8;
+
+    box_draw(16, 24, 288, 198, 255, 244, 250, -1, Z_BOX);
+    box_draw(12, 20, 296, 206, 255, 189, 225, -1, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+
+    for (i = 0; i < n; i++)
+        font_draw(lines[i], -1, 26, 34 + i * 22, Z_TEXT,
+                  i == 0 ? 214 : 45, i == 0 ? 51 : 30, i == 0 ? 132 : 50);
+}
+
 /* Полноэкранный экран сохранения/загрузки в духе оригинального меню:
    затемнённая сцена, тёмно-вишнёвая панель, розовый заголовок и шесть
    строк. Раньше это было маленькое окно поверх титульного меню, поэтому
@@ -362,26 +495,22 @@ static void menu_draw(void)
        движке добавленное позже рисуется ниже. */
     for (i = 0; i < n; i++) {
         if (i == menu_pick)
-            box_draw(26, y - 3 + i * 25, 268, 21, 150, 42, 82, -1, Z_BOX);
+            box_draw(26, y - 3 + i * 25, 268, 21, 255, 189, 225, -1, Z_BOX);
     }
 
-    /* Тонкая розовая рамка: четыре полоски, а не залитый прямоугольник,
-       иначе он закрывал бы всю тёмную панель. */
-    box_draw(18, 8, 284, 2, 236, 120, 158, -1, Z_BOX);
-    box_draw(18, 230, 284, 2, 236, 120, 158, -1, Z_BOX);
-    box_draw(18, 8, 2, 224, 236, 120, 158, -1, Z_BOX);
-    box_draw(300, 8, 2, 224, 236, 120, 158, -1, Z_BOX);
-    box_draw(20, 10, 280, 220, 30, 12, 24, -1, Z_BOX);
-
-    /* Затемнение сцены под панелью: два прохода по 50 %. */
-    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
-    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    /* Светлая панель как в оригинальном меню DDLC. Порядок важен:
+       добавленное позже рисуется ниже, поэтому панель идёт после строк. */
+    box_draw(18, 8, 284, 2, 226, 120, 158, -1, Z_BOX);
+    box_draw(18, 230, 284, 2, 226, 120, 158, -1, Z_BOX);
+    box_draw(18, 8, 2, 224, 226, 120, 158, -1, Z_BOX);
+    box_draw(300, 8, 2, 224, 226, 120, 158, -1, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 252, 244, 250, -1, Z_BOX);
 
     font_draw(menu_on == 1 ? tr("SAVE", "СОХРАНИТЬ")
                            : tr("LOAD", "ЗАГРУЗИТЬ"),
-              -1, 34, 20, Z_TEXT, 255, 158, 190);
-    font_draw(tr("A SELECT   B BACK", "A ВЫБРАТЬ   B НАЗАД"),
-              -1, 34, 202, Z_TEXT, 206, 160, 176);
+              -1, 34, 20, Z_TEXT, 214, 51, 132);
+    font_draw(tr("X SELECT   O BACK", "X ВЫБРАТЬ   O НАЗАД"),
+              -1, 34, 202, Z_TEXT, 172, 112, 142);
 
     for (i = 0; i < n; i++) {
         int sel = (i == menu_pick);
@@ -389,16 +518,16 @@ static void menu_draw(void)
 
         sprintf(line, "%d.", i + 1);
         font_draw(line, -1, 34, ry, Z_TEXT,
-                  sel ? 255 : 220, sel ? 255 : 190, sel ? 255 : 205);
+                  sel ? 150 : 120, sel ? 20 : 70, sel ? 90 : 110);
         if (menu_used[i]) {
             u_int sec = menu_slots[i].playtime / 60;
             font_draw(menu_slots[i].title, -1, 64, ry, Z_TEXT,
-                      sel ? 255 : 230, sel ? 255 : 210, sel ? 255 : 220);
+                      sel ? 90 : 45, sel ? 10 : 25, sel ? 60 : 40);
             sprintf(line, "%d:%02d", (int)(sec / 60), (int)(sec % 60));
-            font_draw(line, -1, 236, ry, Z_TEXT, 255, 190, 210);
+            font_draw(line, -1, 236, ry, Z_TEXT, 180, 40, 100);
         } else {
             font_draw(tr("EMPTY", "ПУСТО"), -1, 64, ry, Z_TEXT,
-                      sel ? 255 : 170, sel ? 255 : 150, sel ? 255 : 160);
+                      150, 150, 150);
         }
     }
 }
@@ -535,8 +664,8 @@ static void name_draw(void)
         }
     }
 
-    font_draw(settings_lang() ? "L1/R1 - РАСКЛАДКА   START - ГОТОВО"
-                              : "L1/R1 - LAYOUT   START - OK",
+    font_draw(settings_lang() ? "TRIANGLE - РАСКЛАДКА   START - ГОТОВО"
+                              : "TRIANGLE - LAYOUT   START - OK",
               -1, 24, 206, Z_TEXT, 206, 160, 176);
 }
 
@@ -566,13 +695,12 @@ static const char *dbg_name(int id)
 /* --- сплэш-экран (юр. текст, титры) --- */
 static const char *splash_text;
 static int    splash_black;
-static int    quit_requested;
 static int    splash_left;         /* кадров до авто-перехода */
 static int    splash_fade;         /* плавное появление/уход, 0..255 */
 static int    splash_phase;        /* 0 = появляется, 1 = держится, 2 = уходит */
 
 /* --- титульное меню --- */
-#define MENU_MAX 4
+#define MENU_MAX 8
 static const char *menu_item[MENU_MAX];
 static u_int  menu_target[MENU_MAX];
 static int    menu_count, menu_sel;
@@ -810,6 +938,14 @@ int vm_start(u_char *buf, int cap)
     memset(flags, 0, sizeof(flags));
     cur_chapter = 0;
     playtime = 0;
+
+    /* Слоты читаем один раз при старте. Дальше экран загрузки
+       открывается мгновенно, без обращения к карте. */
+    pause_on = help_on = 0;
+    auto_on = skip_on = 0;
+    auto_wait = skip_wait = 0;
+    textbox_hidden = 0;
+    menu_refresh();
     return 0;
 }
 
@@ -969,6 +1105,7 @@ static void vm_step(void)
                 char path[24];
                 sprintf(path, "\\DATA\\BGM\\M%03d.SEQ;1", id);
                 /* Сначала SPU-поток, затем CD-аудио, XA, MIDI. */
+                bgm_queue = -1;
                 seq_stop();
                 if (mvag_play(id, loop) >= 0) {
                     /* VAG пошёл, SEQ уже остановлен */
@@ -981,6 +1118,7 @@ static void vm_step(void)
                 }
                 pc += 4;
             } else if (sub == 1) {
+                bgm_queue = -1;
                 mvag_stop();
                 mcd_stop();
                 mx_stop();
@@ -1004,6 +1142,11 @@ static void vm_step(void)
                 mx_set_volume((int)rd8(pc + 2));
                 seq_set_volume((int)rd8(pc + 2));
                 pc += 3;
+            } else if (sub == 5) {
+                /* queue <id> [loop|once] - старт после текущего трека. */
+                bgm_queue = (int)rd8(pc + 2);
+                bgm_queue_loop = (int)rd8(pc + 3);
+                pc += 4;
             } else {
                 LOG("vm: bad BGM subcommand %d\n", sub);
                 pc += 2;
@@ -1065,30 +1208,42 @@ static void vm_step(void)
             pc += 3;
             break;
 
-        case OP_SE:
-            /* Номер сэмпла в банке. Играет на голосах, свободных от
-               музыки, поэтому ноту не обрывает. */
-            seq_play_se(rd8(pc + 1), settings_sfx_vol());
+        case OP_SE: {
+            /* 0..127 - сэмплы BANK.VAB, 128.. - отдельный банк SFX.VAG.
+               Звук играет на голосах, свободных от музыки. */
+            int id = rd8(pc + 1);
+            if (id == 0xFF)
+                sfx_stop();
+            else if (id >= 128)
+                sfx_play(id, settings_sfx_vol());
+            else
+                seq_play_se(id, settings_sfx_vol());
             pc += 2;
             break;
+        }
 
         case OP_CHOICE: {
             int n = rd8(pc + 1), i, k = 0;
             u_int p = pc + 2;
-            /* Лишние варианты пропускаем, но pc сдвигаем на ВСЕ: иначе он
-               попал бы в середину таблицы и дальше исполнялся мусор. */
+            /* Лишние/недоступные варианты пропускаем, но pc сдвигаем на
+               ВСЕ: иначе он попал бы в середину таблицы. У варианта после
+               цели идут байты условия: 0xFF — показывать всегда. */
             for (i = 0; i < n; i++) {
-                if (k < MAX_CHOICES) {
-                    ch_str[k]    = str_at(rd32(p));
-                    ch_target[k] = rd32(p + 4);
-                    k++;
+                int f = rd8(p + 8), v = rd8(p + 9);
+                if (f == 0xFF || f >= MAX_FLAGS || flags[f] == v) {
+                    if (k < MAX_CHOICES) {
+                        ch_str[k]    = str_at(rd32(p));
+                        ch_target[k] = rd32(p + 4);
+                        k++;
+                    }
                 }
-                p += 8;
+                p += 10;
             }
             ch_count = k;
             pc = p;
-            if (!k)                        /* пустой выбор: просто идём дальше */
+            if (!k) {                      /* нет доступных: идём дальше */
                 break;
+            }
             ch_sel   = 0;
             state = S_CHOICE;
             return;
@@ -1108,6 +1263,34 @@ static void vm_step(void)
             u_int tgt = rd32(pc + 3);
             pc += 7;
             if (f < MAX_FLAGS && flags[f] == v) vm_goto(tgt);
+            break;
+        }
+
+        case OP_IFGE:
+        case OP_IFLT:
+        case OP_IFNE: {
+            int f = rd8(pc + 1), v = rd8(pc + 2);
+            u_int tgt = rd32(pc + 3);
+            int op = rd8(pc);
+            int take = 0;
+            if (f < MAX_FLAGS) {
+                if (op == OP_IFGE)      take = flags[f] >= v;
+                else if (op == OP_IFLT) take = flags[f] <  v;
+                else                    take = flags[f] != v;
+            }
+            pc += 7;
+            if (take) vm_goto(tgt);
+            break;
+        }
+
+        case OP_INC: {
+            int f = rd8(pc + 1);
+            int d = (signed char)rd8(pc + 2);
+            if (f < MAX_FLAGS) {
+                int nv = (int)flags[f] + d;
+                flags[f] = (u_char)(nv < 0 ? 0 : (nv > 255 ? 255 : nv));
+            }
+            pc += 3;
             break;
         }
 
@@ -1487,14 +1670,38 @@ static void poem_draw(void)
     }
 }
 
+/* Запускает отложенный трек, когда музыка доиграла. */
+static void bgm_queue_tick(void)
+{
+    if (bgm_queue < 0)
+        return;
+    if (mvag_playing() || mcd_playing() || mx_playing() || seq_playing())
+        return;
+    {
+        int id = bgm_queue, loop = bgm_queue_loop;
+        bgm_queue = -1;
+        mvag_play(id, loop);
+    }
+}
+
 void vm_update(void)
 {
     playtime++;
     fx_tick();
+    bgm_queue_tick();
     u_int pressed = pad_pressed();
-    int   confirm = pressed & (PAD_CONFIRM | PAD_START);
+    int   confirm = pressed & PAD_CONFIRM;
 
     if (save_msg_left > 0) save_msg_left--;
+
+    if (help_on) {
+        help_update(pressed);
+        return;
+    }
+    if (pause_on) {
+        pause_update(pressed);
+        return;
+    }
 
     /* Пока открыт экран сохранений, он забирает ввод целиком: иначе
        крестик пролистывал бы реплики за спиной у меню. */
@@ -1530,8 +1737,39 @@ void vm_update(void)
 #if !VN_RELEASE
     if (pressed & PAD_SELECT) dbg_on = !dbg_on;
 #endif   /* Select — оверлей */
-    if (pressed & PAD_L1) menu_open(1);           /* сохранить */
-    if (pressed & PAD_R1) menu_open(2);           /* загрузить */
+
+    /* PSP-раскладка: Triangle — пауза, Circle — авто, Square — пропуск,
+       Start — скрыть/показать текстовое окно. */
+    if (state == S_TEXT || state == S_RUN || state == S_CHOICE ||
+        state == S_WAIT) {
+        if (pressed & PAD_TRIANGLE) {
+            ui_se(0);
+            pause_on = 1;
+            pause_pick = 0;
+            auto_on = skip_on = 0;
+            auto_wait = skip_wait = 0;
+            return;
+        }
+        if (pressed & PAD_CANCEL) {
+            ui_se(0);
+            auto_on = !auto_on;
+            skip_on = 0;
+            auto_wait = skip_wait = 0;
+            return;
+        }
+        if (pressed & PAD_SQUARE) {
+            ui_se(0);
+            skip_on = !skip_on;
+            auto_on = 0;
+            auto_wait = skip_wait = 0;
+            return;
+        }
+        if (pressed & (PAD_START | PAD_R1)) {
+            ui_se(0);
+            textbox_hidden = !textbox_hidden;
+            return;
+        }
+    }
 
     switch (state) {
 
@@ -1542,7 +1780,7 @@ void vm_update(void)
         if (pressed & PAD_DOWN)  { name_row = (name_row + 1) % 6; ui_se(0); }
         if (pressed & PAD_LEFT)  { name_col = (name_col + 7) % 8; ui_se(0); }
         if (pressed & PAD_RIGHT) { name_col = (name_col + 1) % 8; ui_se(0); }
-        if (pressed & (PAD_L1 | PAD_R1)) {
+        if (pressed & (PAD_L1 | PAD_R1 | PAD_TRIANGLE)) {
             name_layout ^= 1;
             name_row = name_col = 0;
             ui_se(0);
@@ -1577,22 +1815,38 @@ void vm_update(void)
         break;
 
     case S_TEXT:
+        if (skip_on) {
+            text_shown = text_total;
+            if (++skip_wait >= 2) {
+                skip_wait = 0;
+                state = S_RUN;
+            }
+            break;
+        }
         if (text_shown < text_total) {
             text_accum += settings_text_q8();
             text_shown += text_accum >> 8;      /* целые символы наружу */
             text_accum &= 0xFF;                 /* дробный остаток копится */
             if (text_shown > text_total) text_shown = text_total;
-            if (confirm) text_shown = text_total;   /* пропустить печать */
+            if (confirm) { text_shown = text_total; auto_wait = 0; }
         } else if (confirm) {
+            auto_wait = 0;
             state = S_RUN;
+        } else if (auto_on) {
+            if (++auto_wait >= 75) {
+                auto_wait = 0;
+                state = S_RUN;
+            }
         }
         break;
 
     case S_WAIT:
+        if (skip_on) wait_left = 1;
         if (--wait_left <= 0 || confirm) state = S_RUN;
         break;
 
     case S_FADE:
+        if (skip_on) fade_level = fade_target;
         if (fade_level < fade_target) {
             fade_level += fade_step;
             if (fade_level >= fade_target) { fade_level = fade_target; state = S_RUN; }
@@ -1649,6 +1903,8 @@ void vm_update(void)
                 gal_open();
             } else if (menu_target[menu_sel] == 0xFFFFFFFDu) {
                 settings_open();
+            } else if (menu_target[menu_sel] == 0xFFFFFFFCu) {
+                help_on = 1;
             } else {
                 state = S_RUN;
                 vm_goto(menu_target[menu_sel]);
@@ -1682,6 +1938,36 @@ void vm_update(void)
                 flags[36] = poem_s < 29 ? 0 : (poem_s > 45 ? 2 : 1);
                 flags[37] = poem_n < 29 ? 0 : (poem_n > 45 ? 2 : 1);
                 flags[38] = poem_y < 29 ? 0 : (poem_y > 45 ? 2 : 1);
+
+                /* ---- Act 2: учёт по номеру стиха (порт poemwinner[],
+                   X_poemappeal[] и X_appeal). Флаги:
+                     210..212  poemwinner[0..2] (0 sayori, 1 natsuki, 2 yuri)
+                     213..221  s/n/y_poemappeal[0..2]; 0 = ровно,
+                               1 = понравилось, 255 = не понравилось
+                                (сырое значение хранится как 255/0/1, чтобы
+                                 неинициализированный флаг 0 значил «ровно»)
+                     222..224  s/n/y_appeal (сколько стихов понравилось)
+                     225       текущий слот стиха 0..2                    */
+                {
+                    int slot = flags[225];
+                    int g;
+                    if (slot > 2) slot = 0;
+                    flags[210 + slot] = flags[35];
+
+                    if (flags[222 + flags[35]] < 255)
+                        flags[222 + flags[35]]++;
+
+                    for (g = 0; g < 3; g++) {
+                        int total = g == 0 ? poem_s : (g == 1 ? poem_n : poem_y);
+                        int f = 213 + g * 3 + slot;
+                        if (total < 29)       flags[f] = 255;  /* -1 */
+                        else if (total > 45)  flags[f] = 1;    /* +1 */
+                        /* иначе оставляем как есть: 0 = ровно */
+                    }
+                    /* Победитель всегда получает +1 в poemappeal[slot]. */
+                    flags[213 + flags[35] * 3 + slot] = 1;
+                    flags[225] = (slot + 1) % 3;
+                }
                 state = S_RUN;
             } else {
                 poem_slot[poem_cur] = poem_new_word();
@@ -1895,7 +2181,7 @@ void vm_render(void)
            начинается со 150, четвёртый поднимает его, а не уводит за
            нижний край экрана. */
         int y = cfg_menu_y;
-        if (!menu_on && !settings_active() && !gal_on) {
+        if (!menu_on && !settings_active() && !gal_on && !help_on) {
             if (menu_title) {
                 int tw = font_strwidth(menu_title);
                 font_draw(menu_title, -1, (SCR_W - tw) / 2, 60, Z_TEXT, 255, 220, 140);
@@ -1923,6 +2209,7 @@ void vm_render(void)
         if (gal_on) gal_draw();
         if (settings_active()) settings_draw();
         if (menu_on) menu_draw();      /* загрузка с титульного экрана */
+        if (help_on) help_draw();
         note_draw();                   /* «gallery is empty» и т.п. */
 #if !VN_RELEASE
         if (dbg_on) dbg_draw();
@@ -1930,7 +2217,7 @@ void vm_render(void)
         return;
     }
 
-    if (menu_on || settings_active() || gal_on) {
+    if (menu_on || settings_active() || gal_on || pause_on || help_on) {
         /* Поверх сцены открыт полноэкранный оверлей: реплику и варианты
            выбора под ним не рисуем, иначе они просвечивают сквозь панель. */
     } else if (state == S_CHOICE) {
@@ -1948,7 +2235,7 @@ void vm_render(void)
                       (i == ch_sel) ? cfg_chsel_b : cfg_choff_b);
             y += 30;
         }
-    } else if (box_visible && cur_text) {
+    } else if (box_visible && !textbox_hidden && cur_text) {
         /* Окно рисуем двумя проходами: каждый смешивает 50/50, поэтому фон
            остаётся на четверть вместо половины. Игра может задать другой
            режим и цвет в game.txt (box_alpha, box_color). */
@@ -1963,31 +2250,42 @@ void vm_render(void)
         }
 
         if (cur_name) {
-            /* Ширина плашки по самому имени: раньше было зашито 110 px,
-               и длинное имя вылезало за край. */
-            int nw = font_strwidth(cur_name) + 24;
-            if (nw < 60) nw = 60;
+            /* Плашка прижата к левому краю текстового окна, имя в ней
+               центрируется. Для слишком длинного имени плашка растягивается
+               кодом, чтобы текст не вылезал за её край. */
+            int tw = font_strwidth(cur_name);
+            int nw = tw + 24;           /* поля по 12 px с каждой стороны */
+            int plate_x = NAME_IMG_X;
+            int plate_w, text_x;
+
+            if (nw < 36) nw = 36;
             if (nw > BOX_W - 8) nw = BOX_W - 8;
+
             if (ui_ready()) {
-                ui_draw_name(NAME_IMG_X, NAME_IMG_Y);
+                ui_draw_name_w(plate_x, NAME_IMG_Y, nw);
             } else {
-                box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
+                box_draw(plate_x, NAME_Y - 4, nw, 24,
                          cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
                 if (cfg_box_abr >= 0)
-                    box_draw(BOX_X + 4, NAME_Y - 4, nw, 24,
+                    box_draw(plate_x, NAME_Y - 4, nw, 24,
                              cfg_namebox_r, cfg_namebox_g, cfg_namebox_b, cfg_box_abr, Z_BOX);
             }
+            plate_w = nw;
+
+            text_x = plate_x + (plate_w - tw) / 2;
+            if (text_x < plate_x + 4) text_x = plate_x + 4;
+
             /* Обводка: сначала имя, затем чёрные копии — в этом движке
                добавленные позже примитивы рисуются дальше, поэтому копии
                уходят за буквы и видны только их края. */
             if (cfg_text_shadow)
-                font_draw(cur_name, -1, NAME_X + 1, NAME_Y + 1, Z_TEXT, 30, 10, 20);
-            font_draw(cur_name, -1, NAME_X, NAME_Y, Z_TEXT,
+                font_draw(cur_name, -1, text_x + 1, NAME_Y + 1, Z_TEXT, 30, 10, 20);
+            font_draw(cur_name, -1, text_x, NAME_Y, Z_TEXT,
                       cfg_name_r, cfg_name_g, cfg_name_b);
-            font_draw(cur_name, -1, NAME_X - 1, NAME_Y, Z_TEXT, 15, 10, 15);
-            font_draw(cur_name, -1, NAME_X + 1, NAME_Y, Z_TEXT, 15, 10, 15);
-            font_draw(cur_name, -1, NAME_X, NAME_Y - 1, Z_TEXT, 15, 10, 15);
-            font_draw(cur_name, -1, NAME_X, NAME_Y + 1, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, text_x - 1, NAME_Y, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, text_x + 1, NAME_Y, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, text_x, NAME_Y - 1, Z_TEXT, 15, 10, 15);
+            font_draw(cur_name, -1, text_x, NAME_Y + 1, Z_TEXT, 15, 10, 15);
         }
 
         {
@@ -2012,6 +2310,13 @@ void vm_render(void)
     if (state == S_POEM && !menu_on && !settings_active() && !gal_on)
         poem_draw();
 
+    if (!menu_on && !settings_active() && !gal_on && !pause_on && !help_on) {
+        if (auto_on)
+            font_draw("AUTO", -1, 6, 6, Z_TEXT, 255, 170, 210);
+        if (skip_on)
+            font_draw("SKIP", -1, 6, 24, Z_TEXT, 255, 170, 210);
+    }
+
     /* Эффекты идут ДО затемнения: иначе fade out гасил бы картинку, а
        вспышка и тонирование продолжали светиться поверх черноты. */
     fx_draw();
@@ -2022,6 +2327,8 @@ void vm_render(void)
 
     fade_draw(fade_level);
     if (menu_on) menu_draw();
+    if (pause_on) pause_draw();
+    if (help_on) help_draw();
     note_draw();
 #if !VN_RELEASE
     if (dbg_on) dbg_draw();
@@ -2071,6 +2378,10 @@ void vm_restart_title(void)
     poem_count = -1;                 /* слова стихов тоже на другом языке */
     cur_text = NULL;
     cur_name = NULL;
+    pause_on = help_on = 0;
+    auto_on = skip_on = 0;
+    auto_wait = skip_wait = 0;
+    textbox_hidden = 0;
     fade_level = 255;
     fade_target = 255;
     pc = find_title();
@@ -2085,6 +2396,7 @@ int vm_load_save(const SaveSlot *s)
 
     if (chunk < 0) return -1;
 
+    bgm_queue = -1;
     seq_stop();
     mvag_stop();
     mcd_stop();
@@ -2106,6 +2418,10 @@ int vm_load_save(const SaveSlot *s)
     fx_reset();
     ch_count = 0;
     gal_on = 0;
+    pause_on = help_on = 0;
+    auto_on = skip_on = 0;
+    auto_wait = skip_wait = 0;
+    textbox_hidden = 0;
 
     cur_chapter = s->chapter;
     playtime = s->playtime;

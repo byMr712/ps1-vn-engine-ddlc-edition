@@ -6,6 +6,7 @@
 t1            local/ost/1.ogg                0       0       22.073
 t2            local/ost/2.ogg                0       0        4.499
 t2g           local/ost/2g.ogg               0       0        0
+t2g2          local/ost/2.ogg                4.499   0        4.499
 t2g3          local/ost/2g2.ogg              0       0        4.492
 t3            local/ost/3.ogg                0       0        4.618
 t3m           local/ost/3.ogg                0       0        4.618

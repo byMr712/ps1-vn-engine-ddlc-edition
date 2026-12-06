@@ -181,7 +181,7 @@ void settings_update(u_int pressed)
     if (pressed & PAD_LEFT)  settings_adjust(-1);
     if (pressed & PAD_RIGHT) settings_adjust(+1);
 
-    if (pressed & (PAD_CANCEL | PAD_START)) {
+    if (pressed & PAD_CANCEL) {
         ui_se(0);
         settings_store();
         on = 0;
@@ -198,46 +198,43 @@ void settings_draw(void)
 {
     int i, y;
 
-    /* Полноэкранный экран в стиле оригинального меню DDLC: затемнённая
-       сцена, вишнёвая панель и розовые акценты. Пункты титульника под
-       ним не рисуются (см. vm_render), поэтому ничего не просвечивает. */
+    /* Светлый экран в духе оригинального меню DDLC. Панель рисуется
+       после строк: в этом движке добавленное позже уходит на фон. */
     for (i = 0; i < SET_ROWS; i++) {
         y = 50 + i * 28;
         if (i == pick)
-            box_draw(26, y - 3, 268, 22, 142, 38, 76, -1, Z_BOX);
+            box_draw(26, y - 3, 268, 22, 255, 189, 225, -1, Z_BOX);
     }
-    box_draw(18, 8, 284, 2, 236, 120, 158, -1, Z_BOX);
-    box_draw(18, 230, 284, 2, 236, 120, 158, -1, Z_BOX);
-    box_draw(18, 8, 2, 224, 236, 120, 158, -1, Z_BOX);
-    box_draw(300, 8, 2, 224, 236, 120, 158, -1, Z_BOX);
-    box_draw(20, 10, 280, 220, 28, 10, 22, -1, Z_BOX);
-    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
-    box_draw(0, 0, SCR_W, SCR_H, 18, 6, 14, 0, Z_BOX);
+    box_draw(18, 8, 284, 2, 226, 120, 158, -1, Z_BOX);
+    box_draw(18, 230, 284, 2, 226, 120, 158, -1, Z_BOX);
+    box_draw(18, 8, 2, 224, 226, 120, 158, -1, Z_BOX);
+    box_draw(300, 8, 2, 224, 226, 120, 158, -1, Z_BOX);
+    box_draw(0, 0, SCR_W, SCR_H, 252, 244, 250, -1, Z_BOX);
 
     font_draw(cfg.lang ? "НАСТРОЙКИ" : "SETTINGS",
-              -1, 34, 22, Z_TEXT, 255, 158, 190);
-    font_draw(cfg.lang ? "< > ИЗМЕНИТЬ  B НАЗАД"
-                       : "< > CHANGE   B BACK",
-              -1, 34, 204, Z_TEXT, 206, 160, 176);
+              -1, 34, 22, Z_TEXT, 214, 51, 132);
+    font_draw(cfg.lang ? "< > ИЗМЕНИТЬ  O НАЗАД"
+                       : "< > CHANGE   O BACK",
+              -1, 34, 204, Z_TEXT, 172, 112, 142);
 
     y = 50;
     for (i = 0; i < SET_ROWS; i++) {
         int sel = (i == pick);
 
         font_draw(row_name[i][cfg.lang], -1, 36, y, Z_TEXT,
-                  sel ? 255 : 225, sel ? 255 : 205, sel ? 255 : 215);
+                  sel ? 90 : 45, sel ? 10 : 25, sel ? 60 : 40);
 
         if (i == 0) {
             const char *v = cfg.lang ? "RU" : "EN";
             font_draw(v, -1, 250 - font_strwidth(v), y, Z_TEXT,
-                      255, 190, 210);
+                      180, 40, 100);
         } else if (i == 1) {
             static const char *sp_en[3] = { "SLOW", "NORMAL", "FAST" };
             static const char *sp_ru[3] = { "МЕДЛЕННО", "ОБЫЧНО", "БЫСТРО" };
             const char *v = cfg.lang ? sp_ru[cfg.text_speed]
                                      : sp_en[cfg.text_speed];
             font_draw(v, -1, 246 - font_strwidth(v), y, Z_TEXT,
-                      255, 190, 210);
+                      180, 40, 100);
         } else if (i == 2 || i == 3) {
             int v = (i == 2) ? cfg.music_vol : cfg.sfx_vol;
             int k;
@@ -245,13 +242,13 @@ void settings_draw(void)
                громкости в меню игры. */
             for (k = 0; k < 10; k++)
                 box_draw(196 + k * 9, y + 4, 7, 10,
-                         k < v ? 255 : 92,
-                         k < v ? 160 : 52,
-                         k < v ? 196 : 74, -1, Z_TEXT);
+                         k < v ? 236 : 226,
+                         k < v ? 100 : 190,
+                         k < v ? 160 : 210, -1, Z_TEXT);
         } else {
-            const char *v = cfg.lang ? "B - НАЗАД" : "B - BACK";
+            const char *v = cfg.lang ? "O - НАЗАД" : "O - BACK";
             font_draw(v, -1, 236 - font_strwidth(v), y, Z_TEXT,
-                      255, 190, 210);
+                      180, 40, 100);
         }
         y += 28;
     }

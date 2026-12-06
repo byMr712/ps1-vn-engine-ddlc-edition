@@ -1,0 +1,32 @@
+# Звуковые эффекты DDLC (play sound) -> отдельный банк SFX.VAG.
+#
+#   <имя в сценарии>   <файл в local/sfx/*.ogg>
+#
+# Все звуки лежат не в VAB: BANK.VAB уже занимает почти весь свободный
+# участок SPU. Банк SFX читается с CD по одному звуку и загружается в
+# отдельный участок SPU перед воспроизведением.
+#
+# Имена совпадают с именами файлов DDLC. Алиасы Ren'Py
+# (page_turn, closet_open, closet_close) переводятся импортёром.
+
+closet-close    closet-close
+closet-open     closet-open
+crack           crack
+eyes            eyes
+fall            fall
+fall2           fall2
+giggle          giggle
+glitch1         glitch1
+glitch2         glitch2
+glitch3         glitch3
+gnid            gnid
+interference    interference
+monikapound     monikapound
+mscare          mscare
+pageflip        pageflip
+run             run
+s_kill_glitch1  s_kill_glitch1
+slap            slap
+smack           smack
+stab            stab
+yuri-kill       yuri-kill

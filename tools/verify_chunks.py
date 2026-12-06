@@ -23,17 +23,19 @@ n=len(chunks)
 assert all(c['cnt']==n for c in chunks), "chunk_count не совпадает"
 assert [c['id'] for c in chunks]==list(range(n)), "нумерация сбита"
 
-FIX={0:1,1:3,2:8,21:6,22:3,3:5,4:5,5:1,6:3,7:3,9:2,11:5,12:3,13:7,14:2,15:6,16:7,19:3,20:5}
+FIX={0:1,1:3,2:8,21:6,22:3,3:5,4:5,5:1,6:3,7:3,9:2,11:5,12:3,13:7,14:2,15:6,16:7,19:3,20:5,23:1,25:7,26:1,27:1,28:5,
+     29:7,30:7,31:7,32:3}
 
 # Длина BGM зависит от подкоманды: play 4, stop 2, fadeout/fadein 4,
 # volume 3. Раньше здесь стояла фиксированная двойка, и проход разъезжался
 # на первой же музыке — а отчёт при этом выглядел успешным.
-BGM_LEN={0:4, 1:2, 2:4, 3:4, 4:3}
+BGM_LEN={0:4, 1:2, 2:4, 3:4, 4:3, 5:4}
 
 def isize(code,off):
     op=code[off]
     if op==8:  return BGM_LEN.get(code[off+1], 2)
-    if op==10: return 2+8*code[off+1]
+    if op==24: return 2+2*code[off+1]
+    if op==10: return 2+10*code[off+1]
     if op==17: return 6+8*code[off+5]
     if op==18: return 3+code[off+1]*2   # SCENE: 3 байта + по 2 на кадр
     if op not in FIX:
@@ -52,8 +54,8 @@ print("\n[ok] все чанки разбираются по инструкция
 
 def stroperands(code,off):
     op=code[off]
-    if op in (3,4,16): return [off+1]
-    if op==10: return [off+2+8*k for k in range(code[off+1])]
+    if op in (3,4,16,25): return [off+1]
+    if op==10: return [off+2+10*k for k in range(code[off+1])]
     if op==17: return [off+1]+[off+6+8*k for k in range(code[off+5])]
     return []
 
@@ -68,14 +70,14 @@ for c in chunks:
         off+=isize(c['code'],off)
 print(f"[{'ok' if not bad else 'FAIL'}] строковые ссылки внутри своих пулов")
 
-LBL={11:[1],13:[3]}
+LBL={11:[1],13:[3],29:[3],30:[3],31:[3]}
 targets=0; bad2=0
 for c in chunks:
     off=0
     while off<len(c['code']):
         op=c['code'][off]; ps=[]
         if op in LBL: ps=[off+p for p in LBL[op]]
-        elif op==10: ps=[off+6+8*k for k in range(c['code'][off+1])]
+        elif op==10: ps=[off+6+10*k for k in range(c['code'][off+1])]
         elif op==17: ps=[off+10+8*k for k in range(c['code'][off+5])]
         for p in ps:
             t=struct.unpack("<I",c['code'][p:p+4])[0]
@@ -83,7 +85,7 @@ for c in chunks:
             # «открыть экран загрузки». Адресом её считать нельзя.
             # Особые цели пунктов меню, а не адреса: открыть загрузку
             # или галерею.
-            if t in (0xFFFFFFFF, 0xFFFFFFFE): continue
+            if t in (0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0xFFFFFFFC): continue
             tc,to=t>>24,t&0xFFFFFF; targets+=1
             if tc>=n:
                 print(f"  !! {c['f']}@{off}: чанк {tc} не существует"); bad2+=1

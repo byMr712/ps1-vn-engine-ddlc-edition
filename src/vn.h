@@ -39,8 +39,9 @@
 
 /* Раскладка Xbox: A — подтвердить, B — отмена/назад.
    В pcsx_rearmed RetroPad A приходит как Circle, B — как Cross. */
-#define PAD_CONFIRM PAD_CIRCLE
-#define PAD_CANCEL  PAD_CROSS
+/* Как в PSP-порте DDLC: Cross — подтверждение, Circle — назад. */
+#define PAD_CONFIRM PAD_CROSS
+#define PAD_CANCEL  PAD_CIRCLE
 
 #define CHAR_SLOTS  4
 #define SCENE_FRAMES 4
@@ -100,6 +101,7 @@ int       img_load_to(VN_IMG *img, const u_long *tim, int slot);
 
 /* ---- gfx.c: картинки окна диалога и плашки имени ---- */
 int       ui_init(const u_long *box_tim, const u_long *name_tim);
+void      ui_draw_name_w(int x, int y, int w);   /* плашка по ширине имени */
 int       ui_ready(void);
 void      ui_draw_box(int x, int y);
 void      ui_draw_name(int x, int y);
@@ -134,6 +136,8 @@ void      font_draw_glyph(int gi, int x, int y, int z, int r, int g, int b);
 int       cd_init(void);
 u_long   *cd_load(const char *path, int *size);   /* во временный буфер */
 u_long   *cd_load_to(const char *path, void *dst, int cap, int *size);
+int       cd_file_open(const char *path);          /* файл для чтения кусков */
+u_long   *cd_file_read(int offset, void *dst, int bytes);
 /* Функция, которую надо крутить, пока идёт чтение с диска (иначе музыка
    замирает на каждой загрузке). Вызывается раз на кадр развёртки. */
 void      cd_set_idle(void (*fn)(void));
@@ -154,6 +158,8 @@ int       card_save_slot(int chan, const char *name, int slot,
                          const void *rec, int len);
 int       card_load_slot(int chan, const char *name, int slot,
                          void *rec, int len);
+int       card_load_slots(int chan, const char *name, void *recs, int rec_size,
+                          int count, u_char *used);
 int       card_slot_count(void);
 /* Глобальные данные, не привязанные к слоту: признаки галереи */
 int       card_save_extra(int chan, const char *name, const void *data, int len);
@@ -334,6 +340,11 @@ void      mvag_fade_to(int v, int frames);
 void      mvag_fade_out(int frames);
 void      mvag_fade_in(int frames);
 int       mvag_base_volume(void);
+
+/* ---- sfx.c: отдельный банк звуковых эффектов ---- */
+int       sfx_open(const char *vag, const char *idx);
+void      sfx_stop(void);
+void      sfx_play(int id, int vol);   /* id >= 128 */
 
 /* ---- music_cd.c: музыка обычными CD-аудио дорожками ---- */
 int       mcd_open(const char *idx);
