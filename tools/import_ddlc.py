@@ -355,6 +355,21 @@ def build_ui_art(rpa, out_project):
     name.save(os.path.join(ui_dir, "namebox.png"))
 
 
+def build_poem_stickers(rpa, out_project):
+    """Тибл-стикеры девушек для мини-игры со стихами (s1/s2, n1/n2, y1/y2)."""
+    d = os.path.join(out_project, "ui", "poem")
+    os.makedirs(d, exist_ok=True)
+    # Размеры подобраны под сетку поэмы 320x240.
+    # Ширина 4bpp-картинки на PS1 должна делиться на 4.
+    size = {"s": (48, 68), "n": (52, 60), "y": (44, 64)}
+    for tag in ("s", "n", "y"):
+        for i in (1, 2):
+            src = f"gui/poemgame/{tag}_sticker_{i}.png"
+            if rpa.has(src):
+                im = load_png(rpa, src).resize(size[tag], Image.LANCZOS)
+                im.save(os.path.join(d, f"{tag}{i}.png"))
+
+
 def build_sprite(rpa, layers, out):
     canvas = Image.new("RGBA", (960, 960), (0, 0, 0, 0))
     for path in layers:
@@ -1680,6 +1695,7 @@ def main():
                     srpa.read("poemwords.txt"))
 
     build_ui_art(rpa, out_project)
+    build_poem_stickers(rpa, out_project)
     # фон экрана предупреждения
     try:
         ok = False

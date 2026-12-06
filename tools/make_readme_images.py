@@ -116,6 +116,11 @@ def tile_dialogue(lang):
 
 def tile_poem(lang):
     im = load("art/bg/poem.png")
+    # Девушки-стикеры внизу, как их рисует poem_draw()/stickers_draw().
+    for i, tag in enumerate(("s", "n", "y")):
+        p = os.path.join(ROOT, "ui", "poem", f"{tag}1.png")
+        if os.path.exists(p):
+            im.alpha_composite(Image.open(p).convert("RGBA"), (24 + i * 50, 166))
     d = ImageDraw.Draw(im)
     font = ImageFont.truetype(FONT, 14)
     words = (["happiness", "sadness", "death", "tragedy", "alone",
@@ -155,13 +160,37 @@ def tile_pause(lang):
     return im
 
 
+def rounded(im, radius):
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, im.width - 1, im.height - 1), radius=radius, fill=255)
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.paste(im, (0, 0), mask)
+    return out
+
+
 def collage(lang):
     tiles = [tile_title(lang), tile_dialogue(lang),
              tile_poem(lang), tile_pause(lang)]
-    out = Image.new("RGB", (1280, 960), (18, 8, 16))
+
+    tw, th = 640, 480
+    pad, gap = 28, 22
+    W = pad * 2 + tw * 2 + gap
+    H = pad * 2 + th * 2 + gap
+    out = Image.new("RGB", (W, H), (247, 238, 244))
     for i, t in enumerate(tiles):
-        t = t.resize((640, 480), Image.NEAREST)
-        out.paste(t.convert("RGB"), ((i % 2) * 640, (i // 2) * 480))
+        tile = t.resize((tw, th), Image.NEAREST).convert("RGB")
+        x = pad + (i % 2) * (tw + gap)
+        y = pad + (i // 2) * (th + gap)
+
+        shadow = Image.new("RGBA", (tw + 8, th + 8), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).rounded_rectangle(
+            (4, 4, tw + 3, th + 3), radius=22, fill=(0, 0, 0, 35))
+        out.paste(shadow, (x - 4, y - 4), shadow)
+
+        rounded_tile = rounded(tile, 22)
+        out.paste(rounded_tile, (x, y), rounded_tile)
+
     path = os.path.join(OUT, "screenshots-en.png" if lang == "en"
                               else "screenshots.png")
     out.save(path)
