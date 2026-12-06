@@ -177,7 +177,7 @@ def collage(lang):
     pad, gap = 28, 22
     W = pad * 2 + tw * 2 + gap
     H = pad * 2 + th * 2 + gap
-    out = Image.new("RGB", (W, H), (247, 238, 244))
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     for i, t in enumerate(tiles):
         tile = t.resize((tw, th), Image.NEAREST).convert("RGB")
         x = pad + (i % 2) * (tw + gap)
