@@ -232,7 +232,7 @@ int         gal_unlock(int i);
 /* Версия поднята: запись выросла с 64 флагов до 256, и старые сохранения
    стали несовместимы. Проверка версии отвергнет их с внятной причиной,
    а не прочитает как мусор. */
-#define SAVE_VERSION 2
+#define SAVE_VERSION 3
 #define SAVE_FLAGS   256
 #define SAVE_TITLE   24
 
@@ -247,6 +247,9 @@ typedef struct {
     u_int   playtime;          /* кадров развёртки с начала игры */
     char    title[SAVE_TITLE]; /* для списка сохранений */
     u_char  flags[SAVE_FLAGS];
+    u_short chunk;             /* точный чанк сценария (v3) */
+    u_short pad2;
+    u_int   pc;                /* точное смещение в чанке (v3) */
 } SaveSlot;
 
 enum { SAVE_OK = 0, SAVE_ERR_FORMAT, SAVE_ERR_VERSION,
@@ -259,6 +262,7 @@ int         save_make(SaveSlot *s, u_int chapter_hash, const u_char *flags,
                       int nflags, u_int playtime);
 int         save_check(const SaveSlot *s);
 int         save_chapter_chunk(u_int hash, int lang);
+u_int       save_build_stamp(void);
 
 /* Со стороны интерпретатора */
 u_int          vm_chapter(void);

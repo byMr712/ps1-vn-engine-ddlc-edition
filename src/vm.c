@@ -39,6 +39,8 @@ static const u_char *code;
 static const char   *strs;
 static u_int  code_len;
 static u_int  pc;
+static u_int  op_pc;          /* начало текущего опкода (для сохранений) */
+static int    cur_chunk = -1;
 static int    state;
 
 /* 0 — английский, 1 — русский. От этого зависит каталог глав. */
@@ -218,6 +220,12 @@ static void menu_confirm(void)
             save_note(tr("cannot build record", "не удалось создать запись"));
             return;
         }
+        /* v3: запоминаем не только главу, но и точную инструкцию.
+           В состояниях ожидания pc уже сдвинут за опкод, поэтому берём
+           его начало, чтобы после загрузки показать ту же реплику/выбор. */
+        slot.chunk = (u_short)cur_chunk;
+        slot.pc = (state == S_TEXT || state == S_CHOICE ||
+                   state == S_WAIT || state == S_FADE) ? op_pc : pc;
         if (card_save_slot(0, SAVE_FILE, menu_pick, &slot, sizeof(slot)) < 0) {
             /* Порядок обязан совпадать с CARD_ERR_* в vn.h */
             static const char *why_en[] = {
@@ -795,7 +803,6 @@ static void asset_load(VN_IMG *dst, int id, int slot)
  */
 static u_char *sbuf;            /* буфер под главу, даёт main.c */
 static int     scap;
-static int     cur_chunk = -1;
 static int     chunk_count;
 
 static u_int hdr32(const u_char *p)
@@ -969,6 +976,7 @@ static void vm_step(void)
             return;
         }
 
+        op_pc = pc;
         op = rd8(pc);
         switch (op) {
 
@@ -1817,7 +1825,7 @@ void vm_update(void)
     case S_TEXT:
         if (skip_on) {
             text_shown = text_total;
-            if (++skip_wait >= 2) {
+            if (++skip_wait >= 4) {
                 skip_wait = 0;
                 state = S_RUN;
             }
@@ -1833,7 +1841,7 @@ void vm_update(void)
             auto_wait = 0;
             state = S_RUN;
         } else if (auto_on) {
-            if (++auto_wait >= 75) {
+            if (++auto_wait >= 90) {
                 auto_wait = 0;
                 state = S_RUN;
             }
@@ -1867,6 +1875,9 @@ void vm_update(void)
         break;
 
     case S_CHOICE:
+        /* Авточтение и пропуск не должны «застревать» на выборе. */
+        auto_on = skip_on = 0;
+        auto_wait = skip_wait = 0;
         if (pressed & PAD_UP)   { ch_sel = (ch_sel + ch_count - 1) % ch_count; ui_se(0); }
         if (pressed & PAD_DOWN) { ch_sel = (ch_sel + 1) % ch_count; ui_se(0); }
         if (confirm) { ui_se(1); state = S_RUN; vm_goto(ch_target[ch_sel]); }
@@ -1888,6 +1899,8 @@ void vm_update(void)
         break;
 
     case S_MENU:
+        auto_on = skip_on = 0;
+        auto_wait = skip_wait = 0;
         if (menu_count > 1) {
             if (pressed & PAD_UP)   { menu_sel = (menu_sel + menu_count - 1) % menu_count; ui_se(0); }
             if (pressed & PAD_DOWN) { menu_sel = (menu_sel + 1) % menu_count; ui_se(0); }
@@ -1913,6 +1926,8 @@ void vm_update(void)
         break;
 
     case S_POEM:
+        auto_on = skip_on = 0;
+        auto_wait = skip_wait = 0;
         if (pressed & PAD_LEFT && (poem_cur & 1)) { poem_cur--; ui_se(0); }
         if (pressed & PAD_RIGHT && !(poem_cur & 1) && poem_cur + 1 < POEM_SLOTS) { poem_cur++; ui_se(0); }
         if (pressed & PAD_UP && poem_cur >= 2) { poem_cur -= 2; ui_se(0); }
@@ -2426,7 +2441,16 @@ int vm_load_save(const SaveSlot *s)
     cur_chapter = s->chapter;
     playtime = s->playtime;
 
-    vm_goto(((u_int)chunk << 24));      /* начало главы = начало чанка */
+    /* v3: если сборка та же, возвращаемся ровно к сохранённой инструкции,
+       а не к началу главы. Иначе — старое поведение. */
+    if (s->version >= 3 && s->build == save_build_stamp() &&
+        s->chunk < chunk_count) {
+        if (load_chunk(s->chunk) < 0)
+            return -1;
+        pc = (s->pc < code_len) ? s->pc : 0;
+    } else {
+        vm_goto(((u_int)chunk << 24));
+    }
     state = S_RUN;
     return 0;
 }

@@ -80,9 +80,15 @@ int save_load_chapters(const char *path)
         build_stamp = 2166136261u;
         for (i2 = 0; i2 < chapter_count; i2++) {
             u_int h = chapters[i2].hash;
+            u_int v = ((u_int)chapters[i2].chunk << 16) |
+                      chapters[i2].chunk_ru;
             int k;
             for (k = 0; k < 4; k++) {
                 build_stamp ^= (h >> (k * 8)) & 0xFF;
+                build_stamp *= 16777619u;
+            }
+            for (k = 0; k < 4; k++) {
+                build_stamp ^= (v >> (k * 8)) & 0xFF;
                 build_stamp *= 16777619u;
             }
         }
@@ -92,6 +98,8 @@ int save_load_chapters(const char *path)
 }
 
 int save_chapter_count(void) { return chapter_count; }
+
+u_int save_build_stamp(void) { return build_stamp; }
 
 const char *save_chapter_title(int i)
 {
@@ -138,7 +146,9 @@ int save_check(const SaveSlot *s)
 
     if (!s || memcmp(s->magic, "VNSV", 4) != 0)
         return SAVE_ERR_FORMAT;
-    if (s->version != SAVE_VERSION)
+    /* v2 — старые сохранения без точной позиции: грузим с начала главы.
+       v3 — с чанком и pc. */
+    if (s->version < 2 || s->version > SAVE_VERSION)
         return SAVE_ERR_VERSION;
     /* Поле build оставлено для диагностики, но не отбраковывает запись:
        глава хранится хешем, а таблица CHAPS.BIN теперь содержит номера

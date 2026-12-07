@@ -277,7 +277,7 @@ char 3 hide
 bg club_day
 fade in 0.4s
 bgm play t3 loop
-char 0 sayori/4 32 -9
+char 0 sayori/4 -115 -9
 name Sayori
  Everyone! The new member is here~!
 name 
@@ -318,7 +318,7 @@ name Natsuki
  If you want to say something, say it.
 name 
  S-Sorry...
-char 0 yuri/2l 32 -9
+char 0 yuri/2l 165 -9
 name Yuri
  Natsuki...
 char 1 natsuki/5s 32 -9
@@ -330,12 +330,12 @@ name
  Her small figure makes me think she's probably a first-year.
 name
  She is also the one who made cupcakes, according to Sayori.
-char 2 sayori/2q 32 -9
+char 2 sayori/2q -101 -9
 name Sayori
  You can just ignore her when she gets moody~
 name
  Sayori says that quietly into my ear, then turns back toward the other girls.
-char 2 sayori/1x 32 -9
+char 2 sayori/1x -101 -9
 name Sayori
  Anyway! This is Natsuki, always full of energy.
 name Sayori
@@ -382,7 +382,7 @@ name Natsuki
 char 2 sayori/5a -101 -9
 name Sayori
  Sorry, I got a little too excited~
-char 1 yuri/1a 32 -9
+char 1 yuri/1a 165 -9
 name Yuri
  Then, how about I make some tea as well?
 char 2 hide
@@ -657,7 +657,7 @@ name
  I desperately grasp something I can relate to at the minimal level.
 name
  At this rate, Yuri might as well be having a conversation with a rock.
-char 0 monika/1d 32 -9
+char 0 monika/1d 165 -9
 name Monika
  Really? I wouldn't have expected that, Yuri.
 name Monika
@@ -669,7 +669,7 @@ name Yuri
  But if a story makes me think, or takes me to another world, then I really can't put it down.
 name Yuri
  Surreal horror is often very successful at changing the way you look at the world, if only for a brief moment.
-char 1 natsuki/5q 32 -9
+char 1 natsuki/5q -101 -9
 name Natsuki
  Ugh, I hate horror...
 char 2 yuri/1f 32 -9
@@ -707,7 +707,7 @@ name Monika
 char 0 hide
 char 2 hide
 char 1 natsuki/1r -17 -9
-char 0 sayori/4q 32 -9
+char 0 sayori/4q -115 -9
 name Sayori
  Ehehe, your cupcakes, your poems...
 name Sayori
@@ -792,7 +792,7 @@ name Natsuki
 char 1 yuri/3v -101 -9
 name Yuri
  ...
-char 3 sayori/4r 32 -9
+char 3 sayori/4r -115 -9
 name Sayori
  Yeaaah! Let's do it!
 char 0 monika/1a 81 -9
@@ -823,16 +823,16 @@ name
  I lose my train of thought.
 name
  All four girls stare back at me with dejected eyes.
-char 0 monika/1p 32 -9
+char 0 monika/1p 81 -9
 name Monika
  B-But...
-char 1 yuri/2v 32 -9
+char 1 yuri/2v -17 -9
 name Yuri
  I'm sorry, I thought...
-char 2 natsuki/5s 32 -9
+char 2 natsuki/5s 179 -9
 name Natsuki
  Hmph.
-char 3 sayori/1k 32 -9
+char 3 sayori/1k -115 -9
 name Sayori
  ...
 name 
@@ -1033,7 +1033,7 @@ name Natsuki
  I don't know if you plan to just come here and hang out, or what...
 name Natsuki
  But if you don't take us seriously, then you won't see the end of it.
-char 2 monika/2b 32 -9
+char 2 monika/2b -115 -9
 name Monika
  Natsuki, you certainly have a big mouth for someone who keeps her manga collection in the clubroom.
 char 1 natsuki/4o 165 -9
@@ -1048,7 +1048,7 @@ name Natsuki
 char 1 hide
 name
  Swiftly defeated, Natsuki plops back into her seat.
-char 1 sayori/2x 32 -9
+char 1 sayori/2x -48 -9
 name Sayori
  Don't worry, guys~
 name Sayori
@@ -1412,12 +1412,12 @@ name Yuri
 char 1 natsuki/1o 112 -9
 name Natsuki
  Uuuuuu...!
-char 2 sayori/2l 32 -9
+char 2 sayori/2l -115 -9
 name Sayori
  U-Um!!
 name Sayori
  Is everyone okay...?
-char 2 sayori/2 32 -9
+char 2 sayori/2 -115 -9
 char 2 hide
 char 1 natsuki/1f 165 -9
 name Natsuki
@@ -1427,7 +1427,7 @@ name Natsuki
 char 0 yuri/3p 32 -9
 name Yuri
  N-Natsuki!!
-char 2 monika/3l 32 -9
+char 2 monika/3l -115 -9
 name Monika
  Um, Natsuki, that's a little--
 char 0 yuri/3p 32 -9
@@ -1435,7 +1435,7 @@ char 1 natsuki/1e 165 -9
 name Nat & Yuri
  This doesn't involve you!
 char 2 hide
-char 2 sayori/4p 32 -9
+char 2 sayori/4p -115 -9
 name Sayori
  I-I don't like fighting, guys...!
 char 2 hide
@@ -1638,7 +1638,7 @@ name Natsuki
  That's all.
 name
  Natsuki looks away, avoiding eye contact with anyone.
-char 2 sayori/4x 32 -9
+char 2 sayori/4x -115 -9
 name Sayori
  Yeah! You're naturally beautiful, Yuri!!
 name 
@@ -1649,7 +1649,7 @@ name Yuri
 name Yuri
  I-I'll go make some tea...
 char 0 hide
-char 2 sayori/4h 32 -9
+char 2 sayori/4h -115 -9
 name Sayori
  Ehh?
 name Sayori
@@ -1694,7 +1694,7 @@ name Monika
 char 0 monika/1b 32 -9
 name Monika
  After all, that's what the club is for!
-char 1 sayori/2j 32 -9
+char 1 sayori/2j -101 -9
 name Sayori
  I disagree, Monika!
 char 0 monika/1d 32 -9
@@ -1735,7 +1735,7 @@ name 
  Natsuki.
 name 
  You're right that I liked your poem.
-char 0 natsuki/1e 32 -9
+char 0 natsuki/1e 112 -9
 name Natsuki
  See??
 char 0 natsuki/1g 112 -9
@@ -1757,7 +1757,7 @@ name 
  I understand.
 name 
  Yuri.
-char 1 yuri/2t 32 -9
+char 1 yuri/2t -48 -9
 name Yuri
  Eh?
 name 
@@ -1799,7 +1799,7 @@ name Natsuki
  That's exactly what I did!
 name Natsuki
  It was her that--
-char 1 monika/2i 32 -9
+char 1 monika/2i -48 -9
 name Monika
  Natsuki, I think that's enough.
 name Monika
@@ -1817,7 +1817,7 @@ name
  She's trapped, at this point being defiant only because she can't handle the pressure.
 name
  I end up even feeling bad for her.
-char 2 sayori/2h 32 -9
+char 2 sayori/2h -115 -9
 name Sayori
  U-Um!
 name Sayori
@@ -1937,7 +1937,7 @@ name 
  ...
 name 
  ...Sayori!
-char 2 sayori/4m 32 -9
+char 2 sayori/4m -101 -9
 name Sayori
  Eh?!
 name 
@@ -1946,7 +1946,7 @@ name 
  Everyone's fighting is making Sayori uncomfortable.
 name 
  How can the two of you keep fighting when you know you're making your friend feel like this?
-char 2 sayori/4d 32 -9
+char 2 sayori/4d -101 -9
 name Sayori
  ...
 char 1 natsuki/4w 165 -9
@@ -2281,7 +2281,7 @@ name 
  It lets the reader's imagination take over.
 name 
  And Natsuki's poem did a really good job at that!
-char 2 natsuki/5y 32 -9
+char 2 natsuki/5y 112 -9
 name Natsuki
  ...Yeah!!
 name Natsuki
@@ -2394,7 +2394,7 @@ name Natsuki
  That's all.
 name
  Natsuki looks away, avoiding eye contact with anyone.
-char 0 sayori/4x 32 -9
+char 0 sayori/4x -115 -9
 name Sayori
  Yeah! You're naturally beautiful, Yuri!!
 name 
@@ -2405,7 +2405,7 @@ name Yuri
 name Yuri
  I-I'll go make some tea...
 char 1 hide
-char 0 sayori/4h 32 -9
+char 0 sayori/4h -115 -9
 name Sayori
  Ehh?
 name Sayori
@@ -2450,7 +2450,7 @@ name Monika
 char 1 monika/1b 32 -9
 name Monika
  After all, that's what the club is for!
-char 0 sayori/2j 32 -9
+char 0 sayori/2j -101 -9
 name Sayori
  I disagree, Monika!
 char 1 monika/1d 32 -9
@@ -2491,7 +2491,7 @@ name 
  Natsuki.
 name 
  You're right that I liked your poem.
-char 0 natsuki/1e 32 -9
+char 0 natsuki/1e 112 -9
 name Natsuki
  See??
 char 0 natsuki/1g 112 -9
@@ -2513,7 +2513,7 @@ name 
  I understand.
 name 
  Yuri.
-char 1 yuri/2t 32 -9
+char 1 yuri/2t -48 -9
 name Yuri
  Eh?
 name 
@@ -2555,7 +2555,7 @@ name Natsuki
  That's exactly what I did!
 name Natsuki
  It was her that--
-char 1 monika/2i 32 -9
+char 1 monika/2i -48 -9
 name Monika
  Natsuki, I think that's enough.
 name Monika
@@ -2573,7 +2573,7 @@ name
  She's trapped, at this point being defiant only because she can't handle the pressure.
 name
  I end up even feeling bad for her.
-char 2 sayori/2h 32 -9
+char 2 sayori/2h -115 -9
 name Sayori
  U-Um!
 name Sayori
@@ -2693,7 +2693,7 @@ name 
  ...
 name 
  ...Sayori!
-char 2 sayori/4m 32 -9
+char 2 sayori/4m -101 -9
 name Sayori
  Eh?!
 name 
@@ -2702,7 +2702,7 @@ name 
  Everyone's fighting is making Sayori uncomfortable.
 name 
  How can the two of you keep fighting when you know you're making your friend feel like this?
-char 2 sayori/4d 32 -9
+char 2 sayori/4d -101 -9
 name Sayori
  ...
 char 1 natsuki/4w 165 -9
@@ -3108,12 +3108,12 @@ char 0 sayori/4n 32 -9
 char 1 yuri/1u 165 -9
 name Yuri
  Actually, that one almost worked...
-char 2 natsuki/3z 32 -9
+char 2 natsuki/3z -101 -9
 name Natsuki
  Ahahaha!
 name Natsuki
  I was just gonna give it to you.
-char 2 natsuki/3d 32 -9
+char 2 natsuki/3d -101 -9
 name Natsuki
  But then I heard you blab about the cupcakes.
 name Natsuki
@@ -3221,7 +3221,7 @@ name Natsuki
  Ugh...
 name Natsuki
  Where's Monika, anyway?
-char 1 yuri/2f 32 -9
+char 1 yuri/2f 165 -9
 name Yuri
  Good question...
 name Yuri
@@ -3271,7 +3271,7 @@ char 1 hide
 fade in 0.4s
 name
  Suddenly, the door swings open.
-char 0 monika/1g 32 -9
+char 0 monika/1g -115 -9
 name Monika
  Sorry! I'm super sorry!
 name 
@@ -3280,14 +3280,14 @@ name Monika
  I didn't mean to be late...
 name Monika
  I hope you guys weren't worried or anything!
-char 1 sayori/4n 32 -9
+char 1 sayori/4n -17 -9
 name Sayori
  Eh??
 name Sayori
  Monika chose the club over her boyfriend after all!
 name Sayori
  You're so strong-willed!
-char 0 monika/1l 32 -9
+char 0 monika/1l -115 -9
 name Monika
  B-Boyfriend...?
 name Monika
@@ -3307,7 +3307,7 @@ name Monika
  To be honest, I kind of just lost track of time...
 name Monika
  Ahaha...
-char 2 natsuki/2c 32 -9
+char 2 natsuki/2c 81 -9
 name Natsuki
  That makes no sense, though.
 name Natsuki
@@ -3315,7 +3315,7 @@ name Natsuki
 char 0 monika/1m -115 -9
 name Monika
  I must not have heard it, since I was practicing piano...
-char 3 yuri/1e 32 -9
+char 3 yuri/1e 179 -9
 name Yuri
  Piano...?
 name Yuri
@@ -3443,7 +3443,7 @@ name Monika
  We're all done reading each other's poems, right?
 name Monika
  I have something extra planned today, so if everyone could come sit at the front of the room...
-char 1 natsuki/3c 32 -9
+char 1 natsuki/3c -101 -9
 name Natsuki
  Is this about the festival?
 char 0 monika/1j 32 -9
@@ -3457,7 +3457,7 @@ name Natsuki
  It's not like we can put together anything good in just a few days.
 name Natsuki
  We'll just end up embarrassing ourselves instead of getting any new members.
-char 2 yuri/2g 32 -9
+char 2 yuri/2g 165 -9
 name Yuri
  That's a concern of mine as well.
 name Yuri
@@ -3503,7 +3503,7 @@ name Monika
 char 0 monika/1a 32 -9
 name Monika
  Sayori's putting it on all the posters in case anyone wants to prepare ahead of time.
-char 3 sayori/4q 32 -9
+char 3 sayori/4q -115 -9
 name Sayori
  Ehehe~
 name
@@ -3537,7 +3537,7 @@ name Yuri
  I could never...in my life...do something like that...
 name
  Imagining it, Yuri shakes her head in fear.
-char 3 sayori/1g 32 -9
+char 3 sayori/1g -115 -9
 name Sayori
  Guys...
 char 0 monika/1g 81 -9
@@ -3640,7 +3640,7 @@ name Natsuki
  ...Okay, fine!
 name Natsuki
  I guess I'll just have to get it over with.
-char 3 sayori/4r 32 -9
+char 3 sayori/4r -115 -9
 name Sayori
  Alright~!
 char 3 sayori/4a -115 -9
@@ -3751,7 +3751,7 @@ name
 name
  Monika takes a breath and smiles.
 char 0 monika/1a 32 -9
-char 1 sayori/4m 32 -9
+char 1 sayori/4m 165 -9
 name Sayori
  That...that was so good, Monika!
 char 0 monika/1j 32 -9
@@ -3762,7 +3762,7 @@ name Monika
  I was just hoping to set a good example.
 name Monika
  Are you ready to go next, Sayori?
-char 2 yuri/2r 32 -9
+char 2 yuri/2r -101 -9
 name Yuri
  I...I'll go next!!
 char 1 sayori/1n 165 -9
@@ -3907,7 +3907,7 @@ name Sayori
  I guess that's a good sign~
 name 
  What does that even mean...?
-char 0 monika/2b 32 -9
+char 0 monika/2b -101 -9
 name Monika
  It came out nicely, Sayori.
 name Monika
@@ -3945,7 +3945,7 @@ name Monika
  Now, who's next...?
 name Monika
  Natsuki?
-char 2 natsuki/5s 32 -9
+char 2 natsuki/5s 165 -9
 name Natsuki
  Hmph.
 name Natsuki
@@ -4039,7 +4039,7 @@ name
  Natsuki finishes, and everyone applauds.
 name
  She huffs back to her seat.
-char 0 monika/2a 32 -9
+char 0 monika/2a -101 -9
 name Monika
  That wasn't so bad, was it?
 char 2 natsuki/5w 32 -9
@@ -4062,7 +4062,7 @@ name Natsuki
  But when it's just my friends...
 name Natsuki
  It's just...embarrassing.
-char 1 sayori/1b 32 -9
+char 1 sayori/1b 165 -9
 name Sayori
  That's a surprise, Natsuki...
 name Sayori
@@ -4145,10 +4145,10 @@ name 
 char 0 sayori/1x 32 -9
 name Sayori
  Yep!
-char 1 natsuki/2d 32 -9
+char 1 natsuki/2d 165 -9
 name Natsuki
  Look at you two, always going home together like that.
-char 2 monika/5 32 -9
+char 2 monika/5 -101 -9
 name Monika
  It's kind of adorable, isn't it?
 char 0 sayori/1q 32 -9
@@ -4158,7 +4158,7 @@ name 
  Jeez, guys...
 name 
  Don't make such a big deal out of it.
-char 3 yuri/1u 32 -9
+char 3 yuri/1u -115 -9
 name Yuri
  It must be a little nice, though...
 name 
@@ -4424,7 +4424,7 @@ char 3 hide
 bg club_day
 fade in 0.4s
 bgm play t3 loop
-char 0 monika/1g 32 -9
+char 0 monika/1g -101 -9
 name Monika
  Aw, man...
 name Monika
@@ -4434,7 +4434,7 @@ name 
 char 1 yuri/1f 32 -9
 name Yuri
  Were you practicing piano again?
-char 0 monika/1l 32 -9
+char 0 monika/1l -101 -9
 name Monika
  Yeah...
 name Monika
@@ -4455,7 +4455,7 @@ name Monika
 char 0 monika/1b -101 -9
 name Monika
  And I'm super happy that you're all willing to help out for the festival, too!
-char 2 natsuki/1z 32 -9
+char 2 natsuki/1z 165 -9
 name Natsuki
  Aaah, I can't wait for the festival!
 name Natsuki
@@ -4978,14 +4978,14 @@ name
  All of Natsuki's books are lined up on the top shelf.
 name Natsuki
  Did you move my manga again?!
-char 1 monika/3l 32 -9
+char 1 monika/3l -101 -9
 name Monika
  Ah, sorry, sorry!
 name Monika
  The teacher got mad at me for taking up so much space in her closet...
 name Monika
  So I had to move some stuff around and clean up a little bit.
-char 1 monika/3b 32 -9
+char 1 monika/3b -101 -9
 name Monika
  It's all still there, I just had to organize it a bit!
 char 1 hide
@@ -5300,7 +5300,7 @@ name Natsuki
  What were you thinking?!
 name Natsuki
  You sicko!
-char 1 monika/1d 32 -9
+char 1 monika/1d -101 -9
 name Monika
  Everything okay over there...?
 name Monika
@@ -5815,7 +5815,7 @@ name Yuri
  Shall we go, then?
 name 
  Yeah...
-char 1 monika/2a 32 -9
+char 1 monika/2a -101 -9
 name Monika
  Hm? Where are you two off to?
 char 0 yuri/2e 32 -9
@@ -5829,7 +5829,7 @@ name 
  We're just filling the water pitcher...
 name Monika
  Ah, okay!
-char 1 monika/4j 32 -9
+char 1 monika/4j -101 -9
 name Monika
  Sorry, I was just a bit curious...
 name Monika
@@ -6293,7 +6293,7 @@ char 2 hide
 char 3 hide
 bg club_day
 fade in 0.4s
-char 0 monika/4b 32 -9
+char 0 monika/4b -101 -9
 name Monika
  Okay, everyone!
 name 
@@ -6396,7 +6396,7 @@ name Monika
  We're all done sharing poems, right?
 name Monika
  Why don't we start figuring out--
-char 1 natsuki/3c 32 -9
+char 1 natsuki/3c -101 -9
 name Natsuki
  Hold on a second!
 name Natsuki
@@ -6404,12 +6404,12 @@ name Natsuki
 char 0 monika/4d 32 -9
 name Monika
  Eh...?
-char 2 yuri/1e 32 -9
+char 2 yuri/1e 165 -9
 name Yuri
  Something did sound a bit unusual...
 name Yuri
  That's right.
-char 2 yuri/1f 32 -9
+char 2 yuri/1f 165 -9
 name Yuri
  You deviated from your usual catchphrase when addressing the club.
 char 0 monika/1n 32 -9
@@ -6539,7 +6539,7 @@ name Monika
  Guys...
 name Monika
  Can you help me come up with something for Yuri...?
-char 2 yuri/4c 32 -9
+char 2 yuri/4c 165 -9
 name Yuri
  I...
 name Yuri
@@ -7071,10 +7071,10 @@ goto menu_end_56
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -7401,11 +7401,11 @@ name 
 char 0 monika/5 32 -9
 name Monika
  Yay, you picked me!
-char 1 natsuki/3e 32 -9
+char 1 natsuki/3e -101 -9
 bgm fadeout 60
 name Natsuki
  Hold on one second!
-char 2 yuri/2r 32 -9
+char 2 yuri/2r 165 -9
 name Yuri
  Y-Yeah!
 bgm play t7 loop
@@ -7511,7 +7511,7 @@ name 
  Well, baking sounds like it could be fun...
 name 
  And you guys made it sound like a lot of work, so it could probably use two people.
-char 1 natsuki/4l 32 -9
+char 1 natsuki/4l -101 -9
 name Natsuki
  Don't worry!
 name Natsuki
@@ -7535,7 +7535,7 @@ name Monika
  Well, anyway...
 name Monika
  You'll be fine by yourself, right, Yuri?
-char 2 yuri/1j 32 -9
+char 2 yuri/1j 165 -9
 name Yuri
  Of course.
 name Yuri
@@ -7841,10 +7841,10 @@ goto menu_end_61
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -8172,15 +8172,15 @@ name 
  If it's going to be anyone, then I prefer helping Sayori.
 name 
  I mean, we're already neighbors, and--
-char 0 yuri/2f 32 -9
+char 0 yuri/2f 165 -9
 name Yuri
  But Monika said--
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w -101 -9
 name Natsuki
  Monika said that Sayori was helping her!
 name Natsuki
  Jeez...
-char 1 natsuki/4h 32 -9
+char 1 natsuki/4h -101 -9
 name Natsuki
  Do you really hate us that much?
 name 
@@ -8530,10 +8530,10 @@ goto menu_end_65
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -8868,15 +8868,15 @@ name 
  If it's going to be anyone, then I prefer helping Sayori.
 name 
  I mean, we're already neighbors, and--
-char 0 yuri/2f 32 -9
+char 0 yuri/2f 165 -9
 name Yuri
  But Monika said--
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w -101 -9
 name Natsuki
  Monika said that Sayori was helping her!
 name Natsuki
  Jeez...
-char 1 natsuki/4h 32 -9
+char 1 natsuki/4h -101 -9
 name Natsuki
  Do you really hate us that much?
 name 
@@ -9226,10 +9226,10 @@ goto menu_end_69
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -9556,11 +9556,11 @@ name 
 char 0 monika/5 32 -9
 name Monika
  Yay, you picked me!
-char 1 natsuki/3e 32 -9
+char 1 natsuki/3e -101 -9
 bgm fadeout 60
 name Natsuki
  Hold on one second!
-char 2 yuri/2r 32 -9
+char 2 yuri/2r 165 -9
 name Yuri
  Y-Yeah!
 bgm play t7 loop
@@ -9666,7 +9666,7 @@ name 
  Well, baking sounds like it could be fun...
 name 
  And you guys made it sound like a lot of work, so it could probably use two people.
-char 1 natsuki/4l 32 -9
+char 1 natsuki/4l -101 -9
 name Natsuki
  Don't worry!
 name Natsuki
@@ -9690,7 +9690,7 @@ name Monika
  Well, anyway...
 name Monika
  You'll be fine by yourself, right, Yuri?
-char 2 yuri/1j 32 -9
+char 2 yuri/1j 165 -9
 name Yuri
  Of course.
 name Yuri
@@ -9996,10 +9996,10 @@ goto menu_end_73
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -10395,15 +10395,15 @@ name 
  If it's going to be anyone, then I prefer helping Sayori.
 name 
  I mean, we're already neighbors, and--
-char 0 yuri/2f 32 -9
+char 0 yuri/2f 165 -9
 name Yuri
  But Monika said--
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w -101 -9
 name Natsuki
  Monika said that Sayori was helping her!
 name Natsuki
  Jeez...
-char 1 natsuki/4h 32 -9
+char 1 natsuki/4h -101 -9
 name Natsuki
  Do you really hate us that much?
 name 
@@ -10753,10 +10753,10 @@ goto menu_end_81
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -11083,11 +11083,11 @@ name 
 char 0 monika/5 32 -9
 name Monika
  Yay, you picked me!
-char 1 natsuki/3e 32 -9
+char 1 natsuki/3e -101 -9
 bgm fadeout 60
 name Natsuki
  Hold on one second!
-char 2 yuri/2r 32 -9
+char 2 yuri/2r 165 -9
 name Yuri
  Y-Yeah!
 bgm play t7 loop
@@ -11193,7 +11193,7 @@ name 
  Well, baking sounds like it could be fun...
 name 
  And you guys made it sound like a lot of work, so it could probably use two people.
-char 1 natsuki/4l 32 -9
+char 1 natsuki/4l -101 -9
 name Natsuki
  Don't worry!
 name Natsuki
@@ -11217,7 +11217,7 @@ name Monika
  Well, anyway...
 name Monika
  You'll be fine by yourself, right, Yuri?
-char 2 yuri/1j 32 -9
+char 2 yuri/1j 165 -9
 name Yuri
  Of course.
 name Yuri
@@ -11523,10 +11523,10 @@ goto menu_end_85
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -11854,15 +11854,15 @@ name 
  If it's going to be anyone, then I prefer helping Sayori.
 name 
  I mean, we're already neighbors, and--
-char 0 yuri/2f 32 -9
+char 0 yuri/2f 165 -9
 name Yuri
  But Monika said--
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w -101 -9
 name Natsuki
  Monika said that Sayori was helping her!
 name Natsuki
  Jeez...
-char 1 natsuki/4h 32 -9
+char 1 natsuki/4h -101 -9
 name Natsuki
  Do you really hate us that much?
 name 
@@ -12212,10 +12212,10 @@ goto menu_end_89
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -12551,11 +12551,11 @@ name 
 char 0 monika/5 32 -9
 name Monika
  Yay, you picked me!
-char 1 natsuki/3e 32 -9
+char 1 natsuki/3e -101 -9
 bgm fadeout 60
 name Natsuki
  Hold on one second!
-char 2 yuri/2r 32 -9
+char 2 yuri/2r 165 -9
 name Yuri
  Y-Yeah!
 bgm play t7 loop
@@ -12661,7 +12661,7 @@ name 
  Well, baking sounds like it could be fun...
 name 
  And you guys made it sound like a lot of work, so it could probably use two people.
-char 1 natsuki/4l 32 -9
+char 1 natsuki/4l -101 -9
 name Natsuki
  Don't worry!
 name Natsuki
@@ -12685,7 +12685,7 @@ name Monika
  Well, anyway...
 name Monika
  You'll be fine by yourself, right, Yuri?
-char 2 yuri/1j 32 -9
+char 2 yuri/1j 165 -9
 name Yuri
  Of course.
 name Yuri
@@ -12991,10 +12991,10 @@ goto menu_end_93
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -13322,15 +13322,15 @@ name 
  If it's going to be anyone, then I prefer helping Sayori.
 name 
  I mean, we're already neighbors, and--
-char 0 yuri/2f 32 -9
+char 0 yuri/2f 165 -9
 name Yuri
  But Monika said--
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w -101 -9
 name Natsuki
  Monika said that Sayori was helping her!
 name Natsuki
  Jeez...
-char 1 natsuki/4h 32 -9
+char 1 natsuki/4h -101 -9
 name Natsuki
  Do you really hate us that much?
 name 
@@ -13680,10 +13680,10 @@ goto menu_end_97
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -14010,11 +14010,11 @@ name 
 char 0 monika/5 32 -9
 name Monika
  Yay, you picked me!
-char 1 natsuki/3e 32 -9
+char 1 natsuki/3e -101 -9
 bgm fadeout 60
 name Natsuki
  Hold on one second!
-char 2 yuri/2r 32 -9
+char 2 yuri/2r 165 -9
 name Yuri
  Y-Yeah!
 bgm play t7 loop
@@ -14120,7 +14120,7 @@ name 
  Well, baking sounds like it could be fun...
 name 
  And you guys made it sound like a lot of work, so it could probably use two people.
-char 1 natsuki/4l 32 -9
+char 1 natsuki/4l -101 -9
 name Natsuki
  Don't worry!
 name Natsuki
@@ -14144,7 +14144,7 @@ name Monika
  Well, anyway...
 name Monika
  You'll be fine by yourself, right, Yuri?
-char 2 yuri/1j 32 -9
+char 2 yuri/1j 165 -9
 name Yuri
  Of course.
 name Yuri
@@ -14450,10 +14450,10 @@ goto menu_end_101
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -14788,7 +14788,7 @@ name 
  Well, baking sounds like it could be fun...
 name 
  And you guys made it sound like a lot of work, so it could probably use two people.
-char 0 natsuki/4l 32 -9
+char 0 natsuki/4l -101 -9
 name Natsuki
  Don't worry!
 name Natsuki
@@ -14812,7 +14812,7 @@ name Monika
  Well, anyway...
 name Monika
  You'll be fine by yourself, right, Yuri?
-char 2 yuri/1j 32 -9
+char 2 yuri/1j 165 -9
 name Yuri
  Of course.
 name Yuri
@@ -15117,10 +15117,10 @@ end
 set 72 2
 name 
  Well, I'll probably be most useful helping out Yuri...
-char 1 yuri/2n 32 -9
+char 1 yuri/2n 165 -9
 name Yuri
  M-Me...?
-char 0 natsuki/4e 32 -9
+char 0 natsuki/4e -101 -9
 name Natsuki
  Are you serious?
 name Natsuki
@@ -17276,7 +17276,7 @@ name Natsuki
  S-Sayori?!
 name 
  Eh?!
-char 1 sayori/1bl 32 -9
+char 1 sayori/1bl -48 -9
 name Sayori
  Ah...
 name Sayori
@@ -17285,12 +17285,12 @@ name 
  Sayori--!
 name 
  Just now, we weren't--
-char 1 sayori/1bq 32 -9
+char 1 sayori/1bq -48 -9
 name Sayori
  Ehehe~
 name Sayori
  It's okay, .
-char 1 sayori/1ba 32 -9
+char 1 sayori/1ba -48 -9
 name Sayori
  I just stopped by to say hi~
 char 0 natsuki/5bq 112 -9
@@ -18348,7 +18348,7 @@ name Yuri
  S-Sayori--?
 name 
  Eh?!
-char 1 sayori/1bl 32 -9
+char 1 sayori/1bl -48 -9
 name Sayori
  Ah...
 name Sayori
@@ -18357,12 +18357,12 @@ name 
  Sayori--!
 name 
  Just now, we weren't--
-char 1 sayori/1bq 32 -9
+char 1 sayori/1bq -48 -9
 name Sayori
  Ehehe~
 name Sayori
  It's okay, .
-char 1 sayori/1ba 32 -9
+char 1 sayori/1ba -48 -9
 name Sayori
  I just stopped by to say hi~
 char 0 yuri/3bq 112 -9
@@ -19836,7 +19836,7 @@ char 3 hide
 bg club_day2
 fade in 0.4s
 bgm play t3 loop
-char 0 monika/3b 32 -9
+char 0 monika/3b -101 -9
 name Monika
  I'm back~!
 name Monika
@@ -19855,10 +19855,10 @@ name Natsuki
  Seriously? You brought a boy?
 name Natsuki
  Way to kill the atmosphere.
-char 0 monika/3m 32 -9
+char 0 monika/3m -101 -9
 name Monika
  Don't be mean, Natsuki...
-char 0 monika/3b 32 -9
+char 0 monika/3b -101 -9
 name Monika
  ...But anyway, welcome to the club, !
 char 0 monika/3a -101 -9
@@ -19992,7 +19992,7 @@ name Yuri
  After all, doesn't a hot cup of tea help you enjoy a good book?
 name 
  Ah... I-I guess...
-char 1 monika/4a 32 -9
+char 1 monika/4a 112 -9
 name Monika
  Ehehe, don't let yourself get intimidated, Yuri's just trying to impress you.
 char 0 yuri/3n -48 -9
@@ -20074,10 +20074,10 @@ name
  I desperately grasp something I can relate to at the minimal level.
 name
  At this rate, Yuri might as well be having a conversation with a rock.
-char 1 monika/1j 32 -9
+char 1 monika/1j 165 -9
 name Monika
  Ahaha. I'd expect that from you, Yuri.
-char 1 monika/1a 32 -9
+char 1 monika/1a 165 -9
 name Monika
  It suits your personality.
 char 0 yuri/1a 32 -9
@@ -20087,7 +20087,7 @@ name Yuri
  Really, if a story makes me think, or takes me to another world, then I really can't put it down.
 name Yuri
  Surreal horror is often very successful at changing the way you look at the world, if only for a brief moment.
-char 2 natsuki/5q 32 -9
+char 2 natsuki/5q -101 -9
 name Natsuki
  Ugh, I hate horror...
 char 0 yuri/1f 32 -9
@@ -20235,25 +20235,25 @@ name
  I lose my train of thought.
 name
  All three girls stare back at me with dejected eyes.
-char 1 monika/1p 32 -9
+char 1 monika/1p 165 -9
 name Monika
  B-But...
 char 0 yuri/2v 32 -9
 name Yuri
  I'm sorry, I thought...
-char 2 natsuki/5s 32 -9
+char 2 natsuki/5s -101 -9
 name Natsuki
  Hmph.
 name 
  Eh...?
 name
  The girls exchange glances before Monika turns back to me.
-char 1 monika/1m 32 -9
+char 1 monika/1m 165 -9
 name Monika
  I...guess I need to tell you the truth, .
 name Monika
  The thing is...
-char 1 monika/1p 32 -9
+char 1 monika/1p 165 -9
 name Monika
  ...We don't have enough members yet to form an official club.
 name Monika
@@ -20426,23 +20426,23 @@ name Yuri
  Making you dive headfirst into literature when you're not accustomed to it...
 name Natsuki
  Oh, come on! Like he deserves any slack.
-char 1 natsuki/4e 32 -9
+char 1 natsuki/4e 165 -9
 name Natsuki
  You already had to be dragged here by Monika.
 name Natsuki
  I don't know if you plan to just come here and hang out, or what...
 name Natsuki
  But if you don't take us seriously, then you won't see the end of it.
-char 2 monika/2b 32 -9
+char 2 monika/2b -115 -9
 name Monika
  Natsuki, you certainly have a big mouth for someone who keeps her manga collection in the clubroom.
-char 1 natsuki/4o 32 -9
+char 1 natsuki/4o 165 -9
 name Natsuki
  M-M-M...!!
 char 2 hide
 name
  Natsuki finds herself stuck between saying "Monika" and "Manga".
-char 1 natsuki/1v 32 -9
+char 1 natsuki/1v 165 -9
 name Natsuki
  Manga is literature!!
 char 1 hide
@@ -20738,7 +20738,7 @@ name Natsuki
 char 0 yuri/3p -48 -9
 name Yuri
  N-Natsuki!!
-char 2 monika/3l 32 -9
+char 2 monika/3l -115 -9
 name Monika
  Um, Natsuki, that's a little--
 char 0 yuri/3p 32 -9
@@ -20746,7 +20746,7 @@ char 1 natsuki/1e 165 -9
 name Nat & Yuri
  This doesn't involve you!
 char 2 hide
-char 0 yuri/2h 32 -9
+char 0 yuri/2h -48 -9
 bgm queue t7g loop
 name Yuri
  Taking out your own insecurities on others like that...
@@ -20945,15 +20945,15 @@ name Yuri
  I'm not like this!
 name Yuri
  There's something wrong with me today...
-char 1 monika/1d 32 -9
+char 1 monika/1d -101 -9
 name Monika
  It's fine, Yuri.
 name Monika
  We know you didn't mean it.
-char 1 monika/1j 32 -9
+char 1 monika/1j -101 -9
 name Monika
  Besides, I'm sure Natsuki will forget all about it by tomorrow.
-char 1 monika/1a 32 -9
+char 1 monika/1a -101 -9
 name Monika
  Completely.
 char 0 yuri/4b 32 -9
@@ -21127,7 +21127,7 @@ name Yuri
  Sorry, what am I saying right now...?
 name Yuri
  I just--
-char 1 natsuki/2c 32 -9
+char 1 natsuki/2c 165 -9
 name Natsuki
  Hey, have you guys seen Monika?
 char 0 yuri/3n 32 -9
@@ -21229,7 +21229,7 @@ name 
  Hey...!
 name
  Suddenly, the door swings open.
-char 2 monika/1g 32 -9
+char 2 monika/1g -115 -9
 name Monika
  Sorry! I'm super sorry!
 name 
@@ -21519,7 +21519,7 @@ name Monika
  We're all done reading each other's poems, right?
 name Monika
  We have something we need to go over today, so if everyone could come sit at the front of the room...
-char 1 natsuki/3c 32 -9
+char 1 natsuki/3c -101 -9
 name Natsuki
  Is this about the festival?
 char 0 monika/1j 32 -9
@@ -21533,7 +21533,7 @@ name Natsuki
  It's not like we can put together anything good in just a few days.
 name Natsuki
  We'll just end up embarrassing ourselves instead of getting any new members.
-char 2 yuri/2g 32 -9
+char 2 yuri/2g 165 -9
 name Yuri
  That's a concern of mine as well.
 name Yuri
@@ -21837,7 +21837,7 @@ name 
  Well, maybe we can all talk to Natsuki tomorrow...
 name
  Yuri nods.
-char 0 monika/1g 32 -9
+char 0 monika/1g -48 -9
 name Monika
  Hey, Yuri...
 char 2 yuri/1t 112 -9
@@ -22014,12 +22014,12 @@ name Yuri
 name Yuri
  I brought my best tea today--
 char 0 yuri/2f 32 -9
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w 165 -9
 name Natsuki
  Monika!
 name Natsuki
  I told you not to--
-char 1 natsuki/1g 32 -9
+char 1 natsuki/1g 165 -9
 name Natsuki
  Ugh...
 name Natsuki
@@ -22089,7 +22089,7 @@ char 1 natsuki/12f 165 -9
 name Natsuki
  ...
 char 1 hide
-char 1 monika/1g 32 -9
+char 1 monika/1g -101 -9
 name Monika
  Aw, man...
 name Monika
@@ -22097,7 +22097,7 @@ name Monika
 char 0 yuri/1f 32 -9
 name Yuri
  Were you practicing piano again?
-char 1 monika/5a 32 -9
+char 1 monika/5a -101 -9
 name Monika
  Yeah...
 name Monika
@@ -22267,17 +22267,17 @@ name Yuri
 char 2 natsuki/2k 165 -9
 name Natsuki
  ...Monika?
-char 1 monika/1o 32 -9
+char 1 monika/1o -101 -9
 name Monika
  Ah--
-char 1 monika/1n 32 -9
+char 1 monika/1n -101 -9
 name Monika
  Yeah, that's wonderful!
 name Monika
  It wouldn't be the same without you, Natsuki.
 goto ifend_161
 @ifend_161
-char 1 monika/5 32 -9
+char 1 monika/5 -101 -9
 name Monika
  Anyway, ...
 name Monika
@@ -22838,7 +22838,7 @@ se closet-open
 bgm stop
 char 0 yuri/1n 32 -9
 char 0 yuri/3n 32 -9
-char 1 monika/3l 32 -9
+char 1 monika/3l -101 -9
 fade in 0.4s
 name Monika
  U-Um...
@@ -22879,12 +22879,12 @@ goto if_172
 @iffail_174
 goto if_173
 @if_172
-char 1 natsuki/4q 32 -9
+char 1 natsuki/4q -101 -9
 name Natsuki
  ...
 goto ifend_171
 @if_173
-char 1 natsuki/4q 32 -9
+char 1 natsuki/4q -101 -9
 name Natsuki
  Jeez...
 name Natsuki
@@ -22893,7 +22893,7 @@ name Natsuki
  Look, even Yuri isn't immune to it.
 goto ifend_171
 @ifend_171
-char 2 yuri/4b 32 -9
+char 2 yuri/4b 165 -9
 name Yuri
  Uu...
 name Yuri
@@ -23065,7 +23065,7 @@ name Monika
  I promise it'll be fun.
 name Monika
  Is Sunday okay with you?
-char 1 natsuki/1e 32 -9
+char 1 natsuki/1e -101 -9
 name Natsuki
  Are you fucking kidding me?
 name Natsuki
@@ -23075,7 +23075,7 @@ name Monika
  It is fair, Natsuki.
 name Monika
  It's what he chose.
-char 2 yuri/3r 32 -9
+char 2 yuri/3r 165 -9
 name Yuri
  No, it's not fair!
 name Yuri
@@ -26042,20 +26042,20 @@ name 
  Well...I just--
 name
  Eh? I glance around the room.
-char 1 natsuki/3a 32 -9
+char 1 natsuki/3a -101 -9
 name Natsuki
  Huh.
 name Natsuki
  So you're the  that Sayori's always talking about?
-char 2 yuri/2t 32 -9
+char 2 yuri/2t 165 -9
 name Yuri
  T-Thank you for stopping by!
-char 2 yuri/2m 32 -9
+char 2 yuri/2m 165 -9
 name Yuri
  It's a pleasure to meet you, .
 name Yuri
  We're the Literature Club.
-char 2 yuri/3v 32 -9
+char 2 yuri/3v 165 -9
 name Yuri
  I-I hope you enjoy your visit!
 char 1 natsuki/3g -101 -9
@@ -26228,7 +26228,7 @@ name Yuri
  After all, doesn't a hot cup of tea help you enjoy a good book?
 name 
  Ah... I-I guess...
-char 1 natsuki/2y 32 -9
+char 1 natsuki/2y -101 -9
 name Natsuki
  Ehehe. Already trying to impress our new member, Yuri?
 char 0 yuri/3n 32 -9
@@ -26302,7 +26302,7 @@ name Yuri
  Don't feel intimidated if you don't read much, okay?
 name Yuri
  I'm certain we can find something that we have in common.
-char 1 natsuki/2c 32 -9
+char 1 natsuki/2c -48 -9
 name Natsuki
  Hey, Yuri...
 char 0 yuri/2f 112 -9
@@ -26345,21 +26345,21 @@ name Yuri
 char 0 yuri/1s 112 -9
 name Yuri
  Wouldn't you agree, ?
-char 2 sayori/1l 32 -9
+char 2 sayori/1l -101 -9
 name Sayori
  M-Maybe--
 name
  Sensing the tension, Sayori jumps in.
-char 2 sayori/1x 32 -9
+char 2 sayori/1x -101 -9
 name Sayori
  Maybe we can all try something new!
-char 2 sayori/1l 32 -9
+char 2 sayori/1l -101 -9
 name Sayori
  I think it could be fun...
-char 2 sayori/1c 32 -9
+char 2 sayori/1c -101 -9
 name Sayori
  And we'll all get to know each other a little bit better, too!
-char 2 sayori/1l 32 -9
+char 2 sayori/1l -101 -9
 name Sayori
  I mean...
 name Sayori
@@ -26385,7 +26385,7 @@ name 
 name 
  I wouldn't mind doing it if I'm not the only one.
 char 2 hide
-char 1 natsuki/2y 32 -9
+char 1 natsuki/2y -48 -9
 name Natsuki
  Then as for Yuri...
 char 0 yuri/2n 112 -9
@@ -26470,7 +26470,7 @@ name Yuri
  I always go alone, so...
 name Natsuki
  Yeah, me too...
-char 2 sayori/4s 32 -9
+char 2 sayori/4s -115 -9
 name Sayori
  This is so cute~!
 name 
@@ -27344,7 +27344,7 @@ name
  And being able to provide that to Natsuki, for whom it's a rare experience...
 name
  The thought makes me smile a little to myself.
-char 0 monika/4b 32 -9
+char 0 monika/4b -48 -9
 name Monika
  Okay, everyone!
 name 
@@ -27353,7 +27353,7 @@ name Monika
  Are you all ready with today's poems?
 name 
  ...
-char 1 natsuki/4w 32 -9
+char 1 natsuki/4w 112 -9
 name Natsuki
  Oh, come on!
 name Natsuki
@@ -27501,14 +27501,14 @@ name
  All of Natsuki's books are lined up on the top shelf.
 name Natsuki
  Did you move my manga again?!
-char 1 monika/3l 32 -9
+char 1 monika/3l -101 -9
 name Monika
  Ah, sorry, sorry!
 name Monika
  The teacher got mad at me for taking up so much space in her closet...
 name Monika
  So I had to move some stuff around and clean up a little bit.
-char 1 monika/3b 32 -9
+char 1 monika/3b -101 -9
 name Monika
  It's all still there, I just had to organize it a bit!
 char 1 hide
@@ -27823,7 +27823,7 @@ name Natsuki
  What were you thinking?!
 name Natsuki
  You sicko!
-char 1 monika/1d 32 -9
+char 1 monika/1d -101 -9
 name Monika
  Everything okay over there...?
 name Monika
@@ -28104,20 +28104,20 @@ name
 char 0 sayori/1g -48 -9
 name Sayori
  We're probably gonna seem really lame compared to all the other clubs, though...
-char 1 monika/2r 32 -9
+char 1 monika/2r 112 -9
 name Monika
  Hmm...
-char 1 monika/2b 32 -9
+char 1 monika/2b 112 -9
 name Monika
  Well, we can't give up.
 name Monika
  The festival is our chance to show everyone what literature is all about!
-char 1 monika/2d 32 -9
+char 1 monika/2d 112 -9
 name Monika
  The problem is that the idea of a literature club sounds too dense and intellectual...
 name Monika
  But it's not like that at all, you know?
-char 1 monika/2a 32 -9
+char 1 monika/2a 112 -9
 name Monika
  We just need a way of showing that to everyone...
 name Monika
@@ -28491,7 +28491,7 @@ name Sayori
  Aw, but I was joking that time!
 name 
  Man, it's impossible to tell with you sometimes.
-char 1 monika/3b 32 -9
+char 1 monika/3b -101 -9
 name Monika
  Okay, everyone!
 name 
@@ -28558,7 +28558,7 @@ name Sayori
 char 0 sayori/4x 32 -9
 name Sayori
  Okay Monika, we'll be back soon!
-char 1 monika/1a 32 -9
+char 1 monika/1a -48 -9
 name Monika
  Ah, are you going with  to get the supplies?
 name Monika
@@ -29098,7 +29098,7 @@ name 
  Ah, well, Sayori--
 name
  I fail to come up with an excuse for Sayori.
-char 0 sayori/1q 32 -9
+char 0 sayori/1q -48 -9
 name Sayori
  I made it an adventure!
 char 0 sayori/1a -48 -9
@@ -29547,7 +29547,7 @@ name Yuri
  What are you saying all of a sudden...?
 name Yuri
  I...!
-char 1 monika/4 32 -9
+char 1 monika/4 -101 -9
 name Monika
  Okay, everyone!
 char 0 yuri/3n 32 -9
@@ -29692,7 +29692,7 @@ name Yuri
  Shall we go, then?
 name 
  Yeah...
-char 1 monika/2a 32 -9
+char 1 monika/2a -101 -9
 name Monika
  Hm? Where are you two off to?
 char 0 yuri/2e 32 -9
@@ -29706,7 +29706,7 @@ name 
  We're just filling the water pitcher...
 name Monika
  Ah, okay!
-char 1 monika/4j 32 -9
+char 1 monika/4j -101 -9
 name Monika
  Sorry, I was just a bit curious...
 name Monika
@@ -30170,7 +30170,7 @@ char 2 hide
 char 3 hide
 bg club_day
 fade in 0.4s
-char 0 monika/4b 32 -9
+char 0 monika/4b -101 -9
 name Monika
  Okay, everyone!
 name 
@@ -30552,7 +30552,7 @@ name Monika
 char 0 monika/1d 32 -9
 name Monika
  Natsuki, are you okay?
-char 1 natsuki/12b 32 -9
+char 1 natsuki/12b 112 -9
 name Natsuki
  ...
 char 0 monika/1a -48 -9
@@ -31599,7 +31599,7 @@ se closet-open
 bgm stop
 char 0 yuri/1n 32 -9
 char 0 yuri/3n 32 -9
-char 1 monika/3l 32 -9
+char 1 monika/3l -101 -9
 fade in 0.4s
 name Monika
  U-Um...
@@ -33818,7 +33818,7 @@ name Monika
  Oh, you don't need to answer that.
 name Monika
  It was just something for you to think about.
-char 2 natsuki/4e 32 -9
+char 2 natsuki/4e -48 -9
 name Natsuki
  Hey!
 name
@@ -38519,7 +38519,7 @@ char 0 monika/2b 32 -9
 name Monika
  Yuri!
 char 0 monika/2a 32 -9
-char 2 yuri/1s 32 -9
+char 2 yuri/1s -101 -9
 name Yuri
  I'm back...
 name Yuri
@@ -41536,7 +41536,7 @@ name Monika
  Oh, you don't need to answer that.
 name Monika
  It was just something for you to think about.
-char 1 natsuki/4e 32 -9
+char 1 natsuki/4e -48 -9
 name Natsuki
  Hey!
 name
