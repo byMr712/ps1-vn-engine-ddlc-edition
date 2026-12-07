@@ -846,6 +846,7 @@ static int     scap;
 static u_char *sbuf2;           /* второй буфер: следующая глава */
 static int     scap2;
 static int     pf_chunk = -1;   /* номер главы, уже лежащей в sbuf2 */
+static int     pf_len;          /* её длина на диске */
 static int     chunk_count;
 
 static u_int hdr32(const u_char *p)
@@ -962,6 +963,7 @@ static void prefetch_chunk(int n)
         pf_chunk = -1;
         return;
     }
+    pf_len = len;
     pf_chunk = n;
 }
 
@@ -973,6 +975,12 @@ static int use_prefetched(int n)
 
     if (pf_chunk != n)
         return 0;
+    /* Страховка: буфер мог остаться от неудачного чтения. Если заголовок
+       не тот, читаем главу обычным путём. */
+    if (pf_len < 24 || memcmp(sbuf2, "VNS3", 4) != 0) {
+        pf_chunk = -1;
+        return 0;
+    }
     t = sbuf;  sbuf = sbuf2;  sbuf2 = t;
     tc = scap; scap = scap2;  scap2 = tc;
     pf_chunk = -1;
@@ -1125,11 +1133,14 @@ static void vm_step(void)
             break;
         }
 
-        case OP_BG:
+        case OP_BG: {
+            int bgid = (int)rd16(pc + 1);
             slide_cancel();            /* новый фон встаёт на место */
-            dbg_bg_id = (int)rd16(pc + 1);
             dbg_scene_id = -1;
-            asset_load(&bg_img, (int)rd16(pc + 1), SLOT_BG);
+            /* Тот же фон уже на экране — не гоняем его в VRAM заново. */
+            if (!bg_img.loaded || dbg_bg_id != bgid)
+                asset_load(&bg_img, bgid, SLOT_BG);
+            dbg_bg_id = bgid;
             scene_frames = 0;          /* обычный фон гасит анимацию сцены */
             /* Смена локации без затемнения — реплика прошлой сцены тоже
                не должна её пережить. */
@@ -1137,6 +1148,7 @@ static void vm_step(void)
             cur_name = NULL;
             pc += 3;
             break;
+        }
 
         case OP_SCENE: {
             /* scene: n кадров, задержка, затем n номеров ассетов.
@@ -1171,8 +1183,12 @@ static void vm_step(void)
                     ch_on[slot] = 0;
                     dbg_ch_id[slot] = -1;
                 } else {
+                    /* То же выражение уже стоит в этом слоте: в VRAM оно
+                       не менялось, повторная отправка ни к чему. */
+                    if (!ch_on[slot] || dbg_ch_id[slot] != id)
+                        asset_load(&ch_img[slot], id,
+                                   char_vram_slot[slot]);
                     dbg_ch_id[slot] = id;
-                    asset_load(&ch_img[slot], id, char_vram_slot[slot]);
                     ch_x[slot] = (short)rd16(pc + 4);
                     ch_y[slot] = (short)rd16(pc + 6);
                     ch_on[slot] = 1;

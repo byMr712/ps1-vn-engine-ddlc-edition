@@ -86,7 +86,45 @@ def _crop_cache(orig, im, name):
     return p
 
 
-def build_pak(items_written):
+def story_asset_order(items, ids):
+    """Порядок картинок в PAK по первому появлению в сценарии.
+
+    Привод PS1 ненавидит перестановки головки, а сцена — это фон и две-три
+    фигуры, которые сценарий запрашивает подряд. Если положить их рядом,
+    предзагрузка читает почти непрерывный кусок вместо трёх-четырёх
+    прыжков по диску. Номера ассетов не меняются: порядок задаёт только
+    физическое место в файле.
+    """
+    order, seen = [], set()
+
+    def take(name):
+        i = ids.get(name)
+        if i is not None and i not in seen:
+            seen.add(i)
+            order.append(i)
+
+    try:
+        with open(os.path.join(ROOT, "script", "main.vns"),
+                  encoding="utf-8") as f:
+            for line in f:
+                s = line.strip()
+                if s.startswith("bg "):
+                    take(s[3:].strip())
+                elif s.startswith("scene "):
+                    name = s.split()[1]
+                    for k in range(SCENE_MAX):
+                        take(f"{name}#{k}")
+                else:
+                    m = re.match(r"char\s+\d+\s+(\S+)", s)
+                    if m and m.group(1) != "hide":
+                        take(m.group(1))
+    except OSError:
+        pass
+    order += [i for i in range(len(items)) if i not in seen]
+    return order
+
+
+def build_pak(items_written, order=None):
     """Складывает картинки в один файл с указателем.
 
     Зачем: при загрузке каждой картинки движок сейчас ищет её по каталогу
@@ -107,14 +145,14 @@ def build_pak(items_written):
     index_sectors = (index_bytes + SECTOR - 1) // SECTOR
 
     body = bytearray()
-    entries = []
+    entries = [None] * n
     raw_total = 0
-    for path in items_written:
-        data = open(path, "rb").read()
+    for idx in (order if order else range(n)):
+        data = open(items_written[idx], "rb").read()
         raw_total += len(data)
         packed = rle_compress(data)
-        entries.append((index_sectors + len(body) // SECTOR, len(packed),
-                        len(data)))
+        entries[idx] = (index_sectors + len(body) // SECTOR, len(packed),
+                        len(data))
         body += packed
         while len(body) % SECTOR:          # каждая картинка с новой границы
             body.append(0)
@@ -522,7 +560,7 @@ def discover_assets():
         print(f"NAMES.DBG  имён {len(items)} ({len(tbl)} байт, "
               f"только для отладки)")
 
-    build_pak(_art_files)
+    build_pak(_art_files, story_asset_order(items, ids))
 
     for what, names in scene_frames.items():
         scenes[what] = [ids[n] for n in names]
