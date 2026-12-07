@@ -748,28 +748,68 @@ static const char *str_at(u_int off)
 #define ART_CACHE_SZ (80 * 1024)
 static u_char art_cache[ART_CACHE_N][ART_CACHE_SZ] __attribute__((aligned(4)));
 static int  art_cache_id[ART_CACHE_N];
-static int  art_cache_next;
+static u_int art_cache_use[ART_CACHE_N];
+static u_int art_cache_clock;
 static int  art_cache_ready;
 
 static u_long *art_cache_get(int id)
 {
-    int i;
+    int i, victim;
+    u_int oldest;
+
     if (!art_cache_ready) {
-        for (i = 0; i < ART_CACHE_N; i++)
+        for (i = 0; i < ART_CACHE_N; i++) {
             art_cache_id[i] = -1;
+            art_cache_use[i] = 0;
+        }
+        art_cache_clock = 0;
         art_cache_ready = 1;
     }
-    for (i = 0; i < ART_CACHE_N; i++)
-        if (art_cache_id[i] == id)
+    for (i = 0; i < ART_CACHE_N; i++) {
+        if (art_cache_id[i] == id) {
+            art_cache_use[i] = ++art_cache_clock;
             return (u_long *)art_cache[i];
-    i = art_cache_next;
-    art_cache_next = (art_cache_next + 1) % ART_CACHE_N;
+        }
+    }
+
+    /* Вытесняем самую давнюю запись: кольцевой порядок выбрасывал фон
+       ровно перед тем, как он снова понадобится. */
+    victim = 0;
+    oldest = art_cache_use[0];
+    for (i = 1; i < ART_CACHE_N; i++) {
+        if (art_cache_use[i] < oldest) {
+            oldest = art_cache_use[i];
+            victim = i;
+        }
+    }
+    i = victim;
     if (!cd_pak_load(id, art_cache[i], ART_CACHE_SZ, NULL)) {
         art_cache_id[i] = -1;
+        art_cache_use[i] = 0;
         return NULL;
     }
     art_cache_id[i] = id;
+    art_cache_use[i] = ++art_cache_clock;
     return (u_long *)art_cache[i];
+}
+
+/* ---- предзагрузка следующей сцены ----
+   Компилятор кладёт перед репликой список картинок, которые понадобятся
+   после неё. Пока игрок читает, движок по одной подтягивает их в кэш:
+   к смене сцены они уже в памяти, и экран не замирает. */
+#define PF_MAX 6
+static u_short pf_ids[PF_MAX];
+static int     pf_n, pf_i;
+
+static void pf_tick(void)
+{
+    if (pf_i >= pf_n)
+        return;
+    if (!cd_pak_ready()) {
+        pf_i = pf_n;
+        return;
+    }
+    (void)art_cache_get((int)pf_ids[pf_i++]);
 }
 
 static void asset_load(VN_IMG *dst, int id, int slot)
@@ -872,6 +912,7 @@ static int load_chunk(int n)
     descramble(sbuf + str_off, (int)str_len, SCRAMBLE_SEED ^ (u_int)n);
 
     cur_chunk = n;
+    pf_n = pf_i = 0;          /* очередь предзагрузки прошлой главы не нужна */
 
     /* Новая глава обязана начаться с пустой сцены. Спрайты прошлой главы
        иначе оставались в своих VRAM-слотах и могли висеть поверх новых
@@ -992,13 +1033,16 @@ static void vm_step(void)
             return;
 
         case OP_PRELOAD: {
+            /* Список не грузим сразу: это заморозило бы реплику. Просто
+               запоминаем, а pf_tick подтянет картинки, пока игрок читает. */
             int n = rd8(pc + 1);
             pc += 2;
+            pf_n = pf_i = 0;
             while (n-- > 0) {
                 int id = (int)rd16(pc);
                 pc += 2;
-                if (cd_pak_ready())
-                    (void)art_cache_get(id);
+                if (pf_n < PF_MAX)
+                    pf_ids[pf_n++] = (u_short)id;
             }
             break;
         }
@@ -1935,6 +1979,9 @@ void vm_update(void)
     case S_POEM:
         auto_on = skip_on = 0;
         auto_wait = skip_wait = 0;
+        /* Игрок выбирает слова — самое время подтянуть картинки того,
+           что ждёт после мини-игры (обычно начало следующей главы). */
+        if (!pressed) pf_tick();
         if (pressed & PAD_LEFT && (poem_cur & 1)) { poem_cur--; ui_se(0); }
         if (pressed & PAD_RIGHT && !(poem_cur & 1) && poem_cur + 1 < POEM_SLOTS) { poem_cur++; ui_se(0); }
         if (pressed & PAD_UP && poem_cur >= 2) { poem_cur -= 2; ui_se(0); }
@@ -2000,6 +2047,12 @@ void vm_update(void)
     case S_END:
         return;
     }
+
+    /* Пока реплика дочитана и игрок думает, подтягиваем картинки
+       следующей сцены. Авто и пропуск этого не делают: там реплика
+       живёт доли секунды. */
+    if (state == S_TEXT && text_shown >= text_total && !auto_on && !skip_on)
+        pf_tick();
 
     vm_step();
 }

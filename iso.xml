@@ -62,6 +62,7 @@
 					<file name="CH40.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH40.VNS" />
 					<file name="CH41.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH41.VNS" />
 					<file name="CH42.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH42.VNS" />
+					<file name="CH43.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CH43.VNS" />
 					<file name="CHAPS.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/CHAPS.BIN" />
 					<file name="GAL.BIN" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/GAL.BIN" />
 					<file name="RU00.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU00.VNS" />
@@ -112,6 +113,7 @@
 					<file name="RU45.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU45.VNS" />
 					<file name="RU46.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU46.VNS" />
 					<file name="RU47.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU47.VNS" />
+					<file name="RU48.VNS" type="data" source="${PROJECT_SOURCE_DIR}/data/SCR/RU48.VNS" />
 				</dir>
 				<dir name="BGM">
 					<file name="BANK.VAB" type="data" source="${PROJECT_SOURCE_DIR}/data/BGM/BANK.VAB" />

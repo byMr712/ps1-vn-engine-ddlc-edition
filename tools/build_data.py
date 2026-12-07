@@ -950,6 +950,61 @@ class Compiler:
             raise SystemExit(f"неизвестный ресурс '{name}'")
         return self.assets[name]
 
+    _PF_JUMP = re.compile(r"^if(ne)? \d+ \d+ goto ")
+
+    def prefetch_ids(self, lines, i):
+        """Картинки ближайшей смены сцены после текущей реплики.
+
+        Движок не грузит их сразу: он откладывает список и подтягивает
+        по одной, пока игрок читает. К появлению сцены всё уже в кэше.
+        Ветвления останавливают поиск (гадать, что выберет игрок,
+        бессмысленно), а безусловный goto — наоборот, ведёт дальше по
+        метке: так предзагрузка дотягивается и до начала следующей главы.
+        """
+        ids, seen = [], set()
+        bgs = 0
+        jumps = 0
+        visited = set()
+        stop = min(len(lines), i + 200)   # дальше смотреть бессмысленно
+        while i < stop:
+            l2 = lines[i].strip()
+            i += 1
+            if not l2 or l2.startswith("#"):
+                continue
+            if l2.startswith("goto "):
+                tgt = l2[5:].strip()
+                line = self._label_line.get(tgt)
+                if line is None or tgt in visited or jumps >= 4:
+                    break
+                visited.add(tgt)
+                jumps += 1
+                i = line + 1          # сама строка @метки уже пройдена
+                stop = min(len(lines), i + 200)
+                continue
+            if l2.startswith("@") or l2 == "end" or \
+               self._PF_JUMP.match(l2) or l2.startswith(
+                   ("choice", "endchoice", "menu", "endmenu",
+                    "title", "nameinput", "quit", "splash")):
+                break
+            if l2.startswith("bg "):
+                bgs += 1
+                if bgs > 1:        # две смены фона подряд — вторую не берём
+                    break
+                aid = self.asset(l2[3:].strip())
+                if aid not in seen:
+                    seen.add(aid)
+                    ids.append(aid)
+                continue
+            m2 = re.match(r"char\s+\d+\s+(\S+)", l2)
+            if m2 and m2.group(1) != "hide":
+                aid = self.asset(m2.group(1))
+                if aid not in seen:
+                    seen.add(aid)
+                    ids.append(aid)
+            if len(ids) >= 4:      # больше четырёх в кэш не влезает
+                break
+        return ids
+
     def video(self, name):
         if name not in self.videos:
             raise SystemExit(f"неизвестное видео '{name}' (нет в videos.txt)")
@@ -988,6 +1043,14 @@ class Compiler:
 
     def compile(self, path):
         lines = open(path, encoding="utf-8").read().splitlines()
+        # Позиции всех меток заранее: предзагрузке нужно уметь заглянуть
+        # за безусловный goto, в том числе в начало следующей главы.
+        self._label_line = {}
+        for n2, raw2 in enumerate(lines):
+            s2 = raw2.strip()
+            if s2.startswith("@"):
+                self._label_line.setdefault(s2[1:].strip(), n2)
+        self._pf_last = None
         i = 0
         while i < len(lines):
             raw = lines[i]
@@ -998,29 +1061,6 @@ class Compiler:
 
             if line.startswith("@"):
                 self.labels[line[1:].strip()] = len(self.code)
-                # Предзагрузка спрайтов блока, на который ведёт метка.
-                ids, seen = [], set()
-                for raw2 in lines[i:]:
-                    l2 = raw2.strip()
-                    if not l2 or l2.startswith("#"):
-                        continue
-                    if l2.startswith("@") or l2.startswith("goto ") or \
-                       l2.startswith("choice") or l2.startswith("endchoice") or \
-                       l2.startswith("bg ") or l2.startswith("menu") or \
-                       l2.startswith("endmenu"):
-                        break
-                    m2 = re.match(r"char\s+\d+\s+(\S+)", l2)
-                    if m2 and m2.group(1) != "hide":
-                        aid = self.asset(m2.group(1))
-                        if aid not in seen:
-                            seen.add(aid)
-                            ids.append(aid)
-                            if len(ids) >= 5:
-                                break
-                if ids:
-                    self.code += bytes([OPS["PRELOAD"], len(ids)])
-                    for aid in ids:
-                        self.code += struct.pack("<H", aid)
                 continue
 
             m = re.match(r"^(\w+)\b\s*(.*)$", line)
@@ -1040,33 +1080,14 @@ class Compiler:
             if cmd in ("bg", "scene"):
                 self._chapter_open = None
 
+            # Смена картинок могла вытеснить прежний список из кэша —
+            # следующий такой же список надо выдать заново.
+            if cmd in ("bg", "char", "scene", "poem"):
+                self._pf_last = None
+
             if cmd == "bg":
                 self.last_bg = arg
                 self.code += bytes([OPS["BG"]]) + struct.pack("<H", self.asset(arg))
-                # Предзагрузка спрайтов сцены: смотрим вперёд до следующего
-                # фона/метки и кладём TIM-ы в RAM-кэш. Тогда появление
-                # персонажа не читает диск и не морозит музыку.
-                ids, seen = [], set()
-                for raw2 in lines[i:]:
-                    l2 = raw2.strip()
-                    if not l2 or l2.startswith("#"):
-                        continue
-                    if l2.startswith("@") or l2.startswith("goto ") or \
-                       l2.startswith("choice") or l2.startswith("endchoice") or \
-                       l2.startswith("bg "):
-                        break
-                    m2 = re.match(r"char\s+\d+\s+(\S+)", l2)
-                    if m2 and m2.group(1) != "hide":
-                        aid = self.asset(m2.group(1))
-                        if aid not in seen:
-                            seen.add(aid)
-                            ids.append(aid)
-                            if len(ids) >= 5:
-                                break
-                if ids:
-                    self.code += bytes([OPS["PRELOAD"], len(ids)])
-                    for aid in ids:
-                        self.code += struct.pack("<H", aid)
             elif cmd == "char":
                 p = arg.split()
                 slot = int(p[0])
@@ -1487,6 +1508,18 @@ class Compiler:
                 if len(pages) > 1:
                     print(f"  реплика разбита на {len(pages)} страницы: "
                           f"{line[:40]}...")
+
+                # Предзагрузка следующей сцены: список живёт перед
+                # репликой, а движок тратит на него время чтения, пока
+                # игрок читает эту реплику. Одинаковые списки подряд не
+                # повторяем — они уже в кэше.
+                ids = self.prefetch_ids(lines, i)
+                if ids and ids != getattr(self, "_pf_last", None):
+                    self._pf_last = ids
+                    self.code += bytes([OPS["PRELOAD"], len(ids)])
+                    for aid in ids:
+                        self.code += struct.pack("<H", aid)
+
                 for page in pages:
                     self.code += bytes([OPS["TEXT"]]) + \
                         struct.pack("<I", self.s(page))
