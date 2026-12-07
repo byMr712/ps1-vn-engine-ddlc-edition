@@ -9,11 +9,15 @@
 #include <psxspu.h>
 #include "vn.h"
 
-/* Самая большая глава — около 65 КБ, но русская версия в UTF-8 заметно
-   тяжелее; 96 КБ покрывают оба языка с запасом. */
-#define SCRIPT_MAX (96 * 1024)
+/* Главы режет сборщик по 60 КБ (tools/build_data.py --chunk-size), поэтому
+   файл с запасом на выравнивание по секторам — 61 440 байт. Берём 64 КБ:
+   половину прежних 96 КБ отдаём под второй буфер, в который заранее
+   читается следующая глава. */
+#define SCRIPT_MAX  (64 * 1024)
+#define SCRIPT_NEXT SCRIPT_MAX
 
 static u_char script_data[SCRIPT_MAX] __attribute__((aligned(4)));
+static u_char script_next[SCRIPT_NEXT] __attribute__((aligned(4)));
 
 /* Запас на рост шрифта: при ячейке 16x18 атлас занимает ~25 КБ, а CdRead
    пишет целыми секторами по 2048. Раньше тут было 24 КБ, и увеличение
@@ -164,6 +168,7 @@ int main(void)
        их сама по мере надобности, в памяти живёт ровно одна. */
     if (vm_start(script_data, SCRIPT_MAX) < 0)
         die("CH00.VNS", cd_last_error() == CD_ERR_READ ? 6 : 3);
+    vm_set_next_buffer(script_next, SCRIPT_NEXT);
 
     while (1) {
         voice_tick();

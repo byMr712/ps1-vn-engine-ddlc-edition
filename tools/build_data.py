@@ -2002,7 +2002,7 @@ def check_buffers():
         (DIR_BGM, "BANK.VAB", 288 * 1024, "vab_buf[] в src/seq.c"),
     ]
     for sub, pattern, cap, where in (
-            (DIR_SCR, r"(CH|RU)\d\d\.VNS", 96 * 1024, "SCRIPT_MAX в src/main.c"),
+            (DIR_SCR, r"(CH|RU)\d\d\.VNS", 64 * 1024, "SCRIPT_MAX в src/main.c"),
             (DIR_BGM, r"M\d\d\d\.SEQ", 128 * 1024, "seq_buf[] в src/seq.c"),
             (DIR_ART, r"A\d+\.TIM", 96 * 1024, "TMP_SIZE в src/cd.c")):
         d = os.path.join(OUT, sub)

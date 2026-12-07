@@ -843,6 +843,9 @@ static void asset_load(VN_IMG *dst, int id, int slot)
  */
 static u_char *sbuf;            /* буфер под главу, даёт main.c */
 static int     scap;
+static u_char *sbuf2;           /* второй буфер: следующая глава */
+static int     scap2;
+static int     pf_chunk = -1;   /* номер главы, уже лежащей в sbuf2 */
 static int     chunk_count;
 
 static u_int hdr32(const u_char *p)
@@ -874,44 +877,39 @@ static void descramble(u_char *p, int n, u_int seed)
     }
 }
 
-static int load_chunk(int n)
+/*
+ * Проверка заголовка главы и снятие шума с пула строк. Выполняется сразу
+ * после чтения: и при обычной загрузке, и при предзагрузке в соседний
+ * буфер. Второй раз расшифровывать нельзя — текст превратится в мусор.
+ */
+static int chunk_header(u_char *buf, int len, int n)
 {
-    char  path[24];
-    u_int code_off, str_off;
-    int   len, i;
+    u_int code_off, code_sz, str_off, str_sz;
 
-    sprintf(path, "\\DATA\\SCR\\%s%02d.VNS;1", lang ? "RU" : "CH", n);
-    if (!cd_load_to(path, sbuf, scap, &len)) {
-        LOG("vm: chapter %d load failed\n", n);
+    if (len < 24 || memcmp(buf, "VNS3", 4) != 0)
         return -1;
-    }
-    if (len < 24 || memcmp(sbuf, "VNS3", 4) != 0) {
-        LOG("vm: chapter %d is not VNS3\n", n);
+    code_off = hdr32(buf + 4);
+    code_sz  = hdr32(buf + 8);
+    str_off  = hdr32(buf + 12);
+    str_sz   = hdr32(buf + 16);
+    if (code_off > (u_int)len || code_sz > (u_int)len - code_off ||
+        str_off > (u_int)len || str_sz > (u_int)len - str_off)
         return -1;
-    }
+    descramble(buf + str_off, (int)str_sz, SCRAMBLE_SEED ^ (u_int)n);
+    return 0;
+}
 
-    code_off    = hdr32(sbuf + 4);
-    code_len    = hdr32(sbuf + 8);
-    str_off     = hdr32(sbuf + 12);
-    str_len     = hdr32(sbuf + 16);
-    chunk_count = sbuf[22] | (sbuf[23] << 8);
+/* Делает прочитанную главу текущей. */
+static void chunk_use(u_char *buf, int n)
+{
+    int i;
 
-    /* Заголовок проверяем по фактической длине файла: битый или чужой
-       файл иначе отправил бы интерпретатор читать память за буфером. */
-    if (code_off > (u_int)len || code_len > (u_int)len - code_off ||
-        str_off > (u_int)len || str_len > (u_int)len - str_off) {
-        LOG("vm: chapter %d header is broken\n", n);
-        return -1;
-    }
-
-    code = sbuf + code_off;
-    strs = (const char *)(sbuf + str_off);
-
-    /* Пул строк расшифровываем на месте, один раз на главу (~7 мс на
-       60 КБ — теряется на фоне 200 мс чтения с диска). */
-    descramble(sbuf + str_off, (int)str_len, SCRAMBLE_SEED ^ (u_int)n);
-
-    cur_chunk = n;
+    code_len    = hdr32(buf + 8);
+    str_len     = hdr32(buf + 16);
+    chunk_count = buf[22] | (buf[23] << 8);
+    code        = buf + hdr32(buf + 4);
+    strs        = (const char *)(buf + hdr32(buf + 12));
+    cur_chunk   = n;
     pf_n = pf_i = 0;          /* очередь предзагрузки прошлой главы не нужна */
 
     /* Новая глава обязана начаться с пустой сцены. Спрайты прошлой главы
@@ -930,7 +928,74 @@ static int load_chunk(int n)
     menu_title = NULL;
     menu_count = 0;
     ch_count = 0;
+}
+
+static int load_chunk(int n)
+{
+    char path[24];
+    int  len;
+
+    sprintf(path, "\\DATA\\SCR\\%s%02d.VNS;1", lang ? "RU" : "CH", n);
+    if (!cd_load_to(path, sbuf, scap, &len)) {
+        LOG("vm: chapter %d load failed\n", n);
+        return -1;
+    }
+    if (chunk_header(sbuf, len, n) < 0) {
+        LOG("vm: chapter %d header is broken\n", n);
+        return -1;
+    }
+    chunk_use(sbuf, n);
     return 0;
+}
+
+/* Читает следующую главу во второй буфер, пока игрок читает реплику. */
+static void prefetch_chunk(int n)
+{
+    char path[24];
+    int  len;
+
+    if (!sbuf2 || n < 0 || n >= chunk_count)
+        return;
+    sprintf(path, "\\DATA\\SCR\\%s%02d.VNS;1", lang ? "RU" : "CH", n);
+    if (!cd_load_to(path, sbuf2, scap2, &len) ||
+        chunk_header(sbuf2, len, n) < 0) {
+        pf_chunk = -1;
+        return;
+    }
+    pf_chunk = n;
+}
+
+/* Меняет буферы местами: глава уже в памяти, диск не нужен. */
+static int use_prefetched(int n)
+{
+    u_char *t;
+    int     tc;
+
+    if (pf_chunk != n)
+        return 0;
+    t = sbuf;  sbuf = sbuf2;  sbuf2 = t;
+    tc = scap; scap = scap2;  scap2 = tc;
+    pf_chunk = -1;
+    chunk_use(sbuf, n);
+    return 1;
+}
+
+/*
+ * Момент предзагрузки: код текущей главы подходит к концу, а игрок ещё
+ * читает реплику. 12 КБ — это несколько экранов текста, времени хватает
+ * даже на медленном приводе.
+ */
+static void chunk_prefetch_tick(void)
+{
+    if (!sbuf2 || cur_chunk < 0 || cur_chunk + 1 >= chunk_count)
+        return;
+    if (pf_i < pf_n)          /* сначала картинки текущей сцены */
+        return;
+    if (pf_chunk == cur_chunk + 1)
+        return;
+    if (pc < code_len && code_len - pc > 12000)
+        return;
+    prefetch_chunk(cur_chunk + 1);
 }
 
 void vm_set_language(int l)
@@ -939,6 +1004,7 @@ void vm_set_language(int l)
     if (l != lang) {
         lang = l;
         cur_chunk = -1;        /* следующий load_chunk возьмёт другой каталог */
+        pf_chunk = -1;         /* и предзагрузка на другом языке не годится */
     }
 }
 
@@ -950,11 +1016,19 @@ static void vm_goto(u_int target)
     int   ch  = (int)(target >> 24);
     u_int off = target & 0xFFFFFFu;
 
-    if (ch != cur_chunk && load_chunk(ch) < 0) {
+    if (ch != cur_chunk &&
+        (!use_prefetched(ch) && load_chunk(ch) < 0)) {
         state = S_END;
         return;
     }
     pc = off;
+}
+
+void vm_set_next_buffer(u_char *buf, int cap)
+{
+    sbuf2 = buf;
+    scap2 = cap;
+    pf_chunk = -1;
 }
 
 int vm_start(u_char *buf, int cap)
@@ -964,6 +1038,7 @@ int vm_start(u_char *buf, int cap)
     sbuf = buf;
     scap = cap;
     cur_chunk = -1;
+    pf_chunk = -1;
 
     if (load_chunk(0) < 0)
         return -1;
@@ -1009,9 +1084,12 @@ static void vm_step(void)
     while (state == S_RUN) {
         int op;
 
-        /* Код главы кончился — подтягиваем следующую и продолжаем с её начала. */
+        /* Код главы кончился — переходим к следующей. Обычно она уже
+           прочитана в соседний буфер, тогда переключение мгновенное. */
         if (pc >= code_len) {
-            if (cur_chunk + 1 < chunk_count && load_chunk(cur_chunk + 1) == 0) {
+            if (cur_chunk + 1 < chunk_count &&
+                (use_prefetched(cur_chunk + 1) ||
+                 load_chunk(cur_chunk + 1) == 0)) {
                 pc = 0;
                 continue;
             }
@@ -1981,7 +2059,10 @@ void vm_update(void)
         auto_wait = skip_wait = 0;
         /* Игрок выбирает слова — самое время подтянуть картинки того,
            что ждёт после мини-игры (обычно начало следующей главы). */
-        if (!pressed) pf_tick();
+        if (!pressed) {
+            pf_tick();
+            chunk_prefetch_tick();
+        }
         if (pressed & PAD_LEFT && (poem_cur & 1)) { poem_cur--; ui_se(0); }
         if (pressed & PAD_RIGHT && !(poem_cur & 1) && poem_cur + 1 < POEM_SLOTS) { poem_cur++; ui_se(0); }
         if (pressed & PAD_UP && poem_cur >= 2) { poem_cur -= 2; ui_se(0); }
@@ -2049,11 +2130,13 @@ void vm_update(void)
     }
 
     /* Пока реплика дочитана и игрок думает (или идёт затемнение),
-       подтягиваем картинки следующей сцены. Авто и пропуск этого не
-       делают: там реплика живёт доли секунды. */
+       подтягиваем картинки следующей сцены и следующую главу.
+       В авто пауза между репликами тоже достаточная; пропуск — нет. */
     if (state == S_FADE ||
-        (state == S_TEXT && text_shown >= text_total && !auto_on && !skip_on))
+        (state == S_TEXT && text_shown >= text_total && !skip_on)) {
         pf_tick();
+        chunk_prefetch_tick();
+    }
 
     vm_step();
 }

@@ -372,8 +372,10 @@ void      mcd_fade_in(int frames);
 int       mcd_base_volume(void);
 
 /* ---- vm.c ---- */
-/* buf/cap — буфер, куда VM грузит главы CH00.VNS, CH01.VNS, ... */
+/* buf/cap - буфер, куда VM грузит главы CH00.VNS, CH01.VNS, ... */
 int       vm_start(u_char *buf, int cap);
+/* Второй буфер: в него заранее читается следующая глава. */
+void      vm_set_next_buffer(u_char *buf, int cap);
 void      vm_update(void);
 void      vm_render(void);
 int       vm_finished(void);
