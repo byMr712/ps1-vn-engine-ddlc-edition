@@ -42,6 +42,9 @@ static u_int  pc;
 static u_int  op_pc;          /* начало текущего опкода (для сохранений) */
 static int    cur_chunk = -1;
 static int    state;
+static int    dbg_bg_id = -1;
+static int    dbg_ch_id[CHAR_SLOTS];
+static int    dbg_scene_id = -1;
 
 /* 0 — английский, 1 — русский. От этого зависит каталог глав. */
 static int    lang;
@@ -82,6 +85,8 @@ static int    quit_requested;
    так же, как в оригинале. */
 static int    bgm_queue = -1;
 static int    bgm_queue_loop;
+static int    cur_bgm_id = -1;
+static int    cur_bgm_loop;
 
 static const char *ch_str[MAX_CHOICES];
 static u_int  ch_target[MAX_CHOICES];
@@ -213,7 +218,7 @@ static void menu_open(int mode)
 static void menu_confirm(void)
 {
     SaveSlot slot;
-    int err;
+    int err, i;
 
     if (menu_on == 1) {
         if (!save_make(&slot, cur_chapter, flags, MAX_FLAGS, playtime)) {
@@ -226,6 +231,16 @@ static void menu_confirm(void)
         slot.chunk = (u_short)cur_chunk;
         slot.pc = (state == S_TEXT || state == S_CHOICE ||
                    state == S_WAIT || state == S_FADE) ? op_pc : pc;
+        slot.bg_id = dbg_bg_id >= 0 ? (u_short)dbg_bg_id : 0xFFFF;
+        slot.scene_frames = (u_char)(dbg_scene_id >= 0 ? scene_frames : 0);
+        for (i = 0; i < CHAR_SLOTS; i++) {
+            slot.ch_id[i] = dbg_ch_id[i] >= 0 ? (u_short)dbg_ch_id[i] : 0xFFFF;
+            slot.ch_x[i] = ch_x[i];
+            slot.ch_y[i] = ch_y[i];
+        }
+        slot.bgm_id = cur_bgm_id >= 0 ? (u_short)cur_bgm_id : 0xFFFF;
+        slot.bgm_loop = (u_char)(cur_bgm_loop ? 1 : 0);
+        slot.box_visible = (u_char)(box_visible ? 1 : 0);
         if (card_save_slot(0, SAVE_FILE, menu_pick, &slot, sizeof(slot)) < 0) {
             /* Порядок обязан совпадать с CARD_ERR_* в vn.h */
             static const char *why_en[] = {
@@ -682,10 +697,6 @@ static void name_draw(void)
    1024 имени стоят 24 КБ памяти, дальше номера показываются как есть. */
 #define DBG_NAMES_MAX 1024
 #define DBG_NAME_LEN  24
-static int    dbg_bg_id = -1;
-static int    dbg_ch_id[CHAR_SLOTS];
-static int    dbg_scene_id = -1;
-
 #if !VN_RELEASE
 /* В релизе оверлея нет, а значит не нужны ни таблица имён (24 КБ памяти),
    ни её чтение с диска при старте. */
@@ -952,6 +963,8 @@ int vm_start(u_char *buf, int cap)
     auto_on = skip_on = 0;
     auto_wait = skip_wait = 0;
     textbox_hidden = 0;
+    cur_bgm_id = -1;
+    cur_bgm_loop = 0;
     menu_refresh();
     return 0;
 }
@@ -1115,6 +1128,8 @@ static void vm_step(void)
                 /* Сначала SPU-поток, затем CD-аудио, XA, MIDI. */
                 bgm_queue = -1;
                 seq_stop();
+                cur_bgm_id = id;
+                cur_bgm_loop = loop;
                 if (mvag_play(id, loop) >= 0) {
                     /* VAG пошёл, SEQ уже остановлен */
                 } else if (mcd_play(id, loop) >= 0) {
@@ -1127,6 +1142,7 @@ static void vm_step(void)
                 pc += 4;
             } else if (sub == 1) {
                 bgm_queue = -1;
+                cur_bgm_id = -1;
                 mvag_stop();
                 mcd_stop();
                 mx_stop();
@@ -1688,6 +1704,8 @@ static void bgm_queue_tick(void)
     {
         int id = bgm_queue, loop = bgm_queue_loop;
         bgm_queue = -1;
+        cur_bgm_id = id;
+        cur_bgm_loop = loop;
         mvag_play(id, loop);
     }
 }
@@ -2397,6 +2415,8 @@ void vm_restart_title(void)
     auto_on = skip_on = 0;
     auto_wait = skip_wait = 0;
     textbox_hidden = 0;
+    cur_bgm_id = -1;
+    cur_bgm_loop = 0;
     fade_level = 255;
     fade_target = 255;
     pc = find_title();
@@ -2441,12 +2461,45 @@ int vm_load_save(const SaveSlot *s)
     cur_chapter = s->chapter;
     playtime = s->playtime;
 
-    /* v3: если сборка та же, возвращаемся ровно к сохранённой инструкции,
-       а не к началу главы. Иначе — старое поведение. */
-    if (s->version >= 3 && s->build == save_build_stamp() &&
-        s->chunk < chunk_count) {
+    /* v4: если сборка та же, возвращаемся ровно к сохранённой инструкции
+       и восстанавливаем фон, спрайты и музыку. Сложные анимированные
+       сцены (scene_frames) безопаснее переиграть с начала главы. */
+    if (s->version >= 4 && s->build == save_build_stamp() &&
+        s->chunk < chunk_count && s->scene_frames == 0) {
+        int k;
         if (load_chunk(s->chunk) < 0)
             return -1;
+
+        bg_img.loaded = 0;
+        scene_frames = 0;
+        dbg_scene_id = -1;
+        if (s->bg_id != 0xFFFF)
+            asset_load(&bg_img, (int)s->bg_id, SLOT_BG);
+        dbg_bg_id = (s->bg_id != 0xFFFF) ? (int)s->bg_id : -1;
+
+        for (k = 0; k < CHAR_SLOTS; k++) {
+            if (s->ch_id[k] != 0xFFFF) {
+                asset_load(&ch_img[k], (int)s->ch_id[k],
+                           char_vram_slot[k]);
+                ch_x[k] = s->ch_x[k];
+                ch_y[k] = s->ch_y[k];
+                ch_on[k] = 1;
+                dbg_ch_id[k] = (int)s->ch_id[k];
+            } else {
+                ch_img[k].loaded = 0;
+                ch_on[k] = 0;
+                dbg_ch_id[k] = -1;
+            }
+        }
+
+        box_visible = s->box_visible ? 1 : 0;
+        cur_bgm_id = (s->bgm_id != 0xFFFF) ? (int)s->bgm_id : -1;
+        cur_bgm_loop = s->bgm_loop ? 1 : 0;
+        if (cur_bgm_id >= 0)
+            mvag_play(cur_bgm_id, cur_bgm_loop);
+        else
+            mvag_stop();
+
         pc = (s->pc < code_len) ? s->pc : 0;
     } else {
         vm_goto(((u_int)chunk << 24));

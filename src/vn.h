@@ -232,7 +232,7 @@ int         gal_unlock(int i);
 /* Версия поднята: запись выросла с 64 флагов до 256, и старые сохранения
    стали несовместимы. Проверка версии отвергнет их с внятной причиной,
    а не прочитает как мусор. */
-#define SAVE_VERSION 3
+#define SAVE_VERSION 4
 #define SAVE_FLAGS   256
 #define SAVE_TITLE   24
 
@@ -247,9 +247,16 @@ typedef struct {
     u_int   playtime;          /* кадров развёртки с начала игры */
     char    title[SAVE_TITLE]; /* для списка сохранений */
     u_char  flags[SAVE_FLAGS];
-    u_short chunk;             /* точный чанк сценария (v3) */
+    u_short chunk;             /* точный чанк сценария (v4) */
     u_short pad2;
-    u_int   pc;                /* точное смещение в чанке (v3) */
+    u_int   pc;                /* точное смещение в чанке (v4) */
+    u_short bg_id;             /* фон на момент сохранения */
+    u_short ch_id[4];          /* спрайты: id или 0xFFFF */
+    short   ch_x[4], ch_y[4];
+    u_short bgm_id;            /* музыка: id или 0xFFFF */
+    u_char  bgm_loop;
+    u_char  scene_frames;      /* >0 — сложную сцену грузим с начала главы */
+    u_char  box_visible;
 } SaveSlot;
 
 enum { SAVE_OK = 0, SAVE_ERR_FORMAT, SAVE_ERR_VERSION,
