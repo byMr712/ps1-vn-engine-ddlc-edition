@@ -25,6 +25,7 @@ static u_char  sfx_idx[512] __attribute__((aligned(4)));
 static int     sfx_count;
 static int     sfx_ready;
 static int     sfx_next;
+static int     sfx_loaded = -1;   /* какой звук сейчас лежит в SPU */
 static u_char *sfx_buf;
 
 static u_int sfx_rd32(const u_char *p)
@@ -56,6 +57,7 @@ int sfx_open(const char *vag, const char *idx)
 
     sfx_count = (int)sfx_rd16(sfx_idx + 4);
     sfx_buf = (u_char *)cd_scratch();
+    sfx_loaded = -1;
     sfx_ready = 1;
     LOG("sfx: %d effects\n", sfx_count);
     return 0;
@@ -85,13 +87,18 @@ void sfx_play(int id, int vol)
     if (size == 0 || size > SFX_SPU_SIZE)
         return;
 
-    if (!cd_file_read((int)off, sfx_buf, (int)size))
-        return;
-
-    SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
-    SpuSetTransferStartAddr(SFX_SPU_ADDR);
-    SpuWrite((const uint32_t *)sfx_buf, size);
-    SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+    /* Повторный тот же звук не читаем с CD заново: при пропуске
+       s_kill_glitch1 и pageflip идут сериями, и каждое чтение
+       останавливало музыку и подвешивало CD. */
+    if (n != sfx_loaded) {
+        if (!cd_file_read((int)off, sfx_buf, (int)size))
+            return;
+        SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
+        SpuSetTransferStartAddr(SFX_SPU_ADDR);
+        SpuWrite((const uint32_t *)sfx_buf, size);
+        SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+        sfx_loaded = n;
+    }
 
     v = 20 + sfx_next;
     sfx_next = (sfx_next + 1) % 4;

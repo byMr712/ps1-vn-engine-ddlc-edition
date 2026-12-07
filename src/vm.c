@@ -1843,7 +1843,7 @@ void vm_update(void)
     case S_TEXT:
         if (skip_on) {
             text_shown = text_total;
-            if (++skip_wait >= 4) {
+            if (++skip_wait >= 8) {
                 skip_wait = 0;
                 state = S_RUN;
             }
