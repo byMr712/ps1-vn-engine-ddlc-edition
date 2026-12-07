@@ -740,19 +740,16 @@ static const char *str_at(u_int off)
     return off < str_len ? strs + off : "";
 }
 
-/* Кэш спрайтов персонажей: смена выражения не должна дёргать привод
-   и останавливать музыку. 5 последних TIM-ов хватает на сцену. */
-#define ART_CACHE_N 5
-#define ART_CACHE_SZ (68 * 1024)
+/* Кэш картинок: и спрайты, и фоны. Смена выражения или возврат в ту же
+   комнату не должна дёргать привод и останавливать музыку. Четыре записи
+   — это одновременно три девушки плюс фон; больше в 2 МБ не влезает.
+   Размер записи — с запасом на самый большой TIM (фон 320x240 8bpp). */
+#define ART_CACHE_N 4
+#define ART_CACHE_SZ (80 * 1024)
 static u_char art_cache[ART_CACHE_N][ART_CACHE_SZ] __attribute__((aligned(4)));
 static int  art_cache_id[ART_CACHE_N];
 static int  art_cache_next;
 static int  art_cache_ready;
-
-static int is_char_slot(int slot)
-{
-    return (slot >= SLOT_CHAR0 && slot <= SLOT_CHAR2) || slot == SLOT_CHAR3;
-}
 
 static u_long *art_cache_get(int id)
 {
@@ -780,19 +777,11 @@ static void asset_load(VN_IMG *dst, int id, int slot)
     char path[24];
     u_long *tim;
 
-    if (cd_pak_ready() && is_char_slot(slot)) {
-        tim = art_cache_get(id);
-        if (tim) {
-            img_load_to(dst, tim, slot);
-            return;
-        }
-    }
-
-    /* Сначала общий файл: там картинка читается сразу с нужного сектора,
-       без поиска по каталогу. Если его нет, работаем по-старому — так
-       сборка без ART.PAK остаётся рабочей. */
+    /* Любая картинка идёт через общий кэш: и спрайт, и фон. Поэтому
+       повторный показ той же комнаты или выражения лица не читает диск.
+       В кэше лежит распакованный TIM — на экран он попадает сразу. */
     if (cd_pak_ready()) {
-        tim = cd_pak_load(id, cd_scratch(), cd_scratch_size(), NULL);
+        tim = art_cache_get(id);
         if (tim) {
             img_load_to(dst, tim, slot);
             return;

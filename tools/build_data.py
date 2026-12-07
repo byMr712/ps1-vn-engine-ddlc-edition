@@ -38,8 +38,42 @@ DIR_SYS = "SYS"     # шрифт и служебное
 SUBDIRS = (DIR_ART, DIR_SCR, DIR_BGM, DIR_STR, DIR_SYS)
 
 
-PAK_MAGIC = b"APAK"
+PAK_MAGIC = b"APK3"
 SECTOR = 2048
+
+
+def rle_compress(data):
+    """Сжимает байты простым RLE: 0x80|len — литерал, len-3 — повтор.
+
+    Картинки PS1 — это индексированные пиксели: у спрайтов огромные
+    прозрачные поля, у фонов плоские заливки. Даже такой простой формат
+    даёт в среднем 3–4 раза, а распаковка на MIPS стоит копейки и не
+    требует ни одной лишней килобайтной переменной.
+    """
+    out = bytearray()
+    i = 0
+    n = len(data)
+    while i < n:
+        r = 1
+        while i + r < n and data[i + r] == data[i] and r < 130:
+            r += 1
+        if r >= 3:
+            out.append(r - 3)
+            out.append(data[i])
+            i += r
+            continue
+        lit = bytearray()
+        while i < n and len(lit) < 128:
+            r = 1
+            while i + r < n and data[i + r] == data[i] and r < 130:
+                r += 1
+            if r >= 3:
+                break
+            lit.append(data[i])
+            i += 1
+        out.append(0x80 | (len(lit) - 1))
+        out += lit
+    return bytes(out)
 
 
 def _crop_cache(orig, im, name):
@@ -61,35 +95,42 @@ def build_pak(items_written):
     раз при старте, а дальше привод встаёт сразу на нужный сектор.
 
     Раскладка:
-        сектор 0..N  указатель: "APAK", число записей, затем по 8 байт на
-                     запись — номер сектора от начала файла и размер
-        далее        сами картинки, каждая с границы сектора
+        сектор 0..N  указатель: "APK3", число записей, затем по 12 байт на
+                     запись — номер сектора от начала файла, размер в
+                     сжатом виде и размер после распаковки
+        далее        сами картинки (RLE), каждая с границы сектора
     """
     if not items_written:
         return
     n = len(items_written)
-    index_bytes = 8 + n * 8
+    index_bytes = 8 + n * 12
     index_sectors = (index_bytes + SECTOR - 1) // SECTOR
 
     body = bytearray()
     entries = []
+    raw_total = 0
     for path in items_written:
         data = open(path, "rb").read()
-        entries.append((index_sectors + len(body) // SECTOR, len(data)))
-        body += data
+        raw_total += len(data)
+        packed = rle_compress(data)
+        entries.append((index_sectors + len(body) // SECTOR, len(packed),
+                        len(data)))
+        body += packed
         while len(body) % SECTOR:          # каждая картинка с новой границы
             body.append(0)
 
     index = bytearray(index_sectors * SECTOR)
     index[0:4] = PAK_MAGIC
     struct.pack_into("<HH", index, 4, n, 0)
-    for i, (sec, size) in enumerate(entries):
-        struct.pack_into("<II", index, 8 + i * 8, sec, size)
+    for i, (sec, size, raw) in enumerate(entries):
+        struct.pack_into("<III", index, 8 + i * 12, sec, size, raw)
 
     out = os.path.join(OUT, "ART.PAK")
     open(out, "wb").write(bytes(index) + bytes(body))
     print(f"ART.PAK   картинок {n}, указатель {index_sectors} сект., "
-          f"всего {(len(index) + len(body)) / 1024 / 1024:.1f} МБ")
+          f"{raw_total / 1024 / 1024:.1f} МБ -> "
+          f"{(len(index) + len(body)) / 1024 / 1024:.1f} МБ "
+          f"(RLE x{raw_total / max(1, len(body)):.2f})")
 
 
 def out_path(subdir, name):

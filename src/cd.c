@@ -187,13 +187,13 @@ int cd_pak_open(const char *path)
         LOG("cd: %s index read failed\n", path);
         return -1;
     }
-    if (memcmp(pak_index, "APAK", 4) != 0) {
-        LOG("cd: %s is not APAK\n", path);
+    if (memcmp(pak_index, "APK3", 4) != 0) {
+        LOG("cd: %s is not APK3\n", path);
         return -1;
     }
 
     pak_count = pak_index[4] | (pak_index[5] << 8);
-    idx_bytes = 8 + (u_int)pak_count * 8;
+    idx_bytes = 8 + (u_int)pak_count * 12;
     idx_sectors = (idx_bytes + 2047) / 2048;
 
     if (idx_sectors * 2048 > PAK_MAX_INDEX) {
@@ -222,17 +222,65 @@ int cd_pak_ready(void) { return pak_ready; }
 void *cd_scratch(void)      { return tmpbuf; }
 int   cd_scratch_size(void) { return TMP_SIZE; }
 
-/* Читает картинку по номеру прямо с её сектора. */
+/*
+ * Распаковка RLE из указателя (tools/build_data.py, rle_compress):
+ *   0x80|(len-1) — литерал, за ним len байт;
+ *   len-3        — повтор, за ним один байт.
+ * Возвращает 0, если получилось ровно raw байт.
+ */
+static int pak_unpack(const u_char *src, u_int clen, u_char *dst, u_int raw)
+{
+    u_int ip = 0, op = 0;
+
+    while (ip < clen) {
+        u_char c = src[ip++];
+        u_int n;
+
+        if (c & 0x80) {
+            n = (u_int)(c & 0x7F) + 1;
+            if (ip + n > clen || op + n > raw)
+                return -1;
+            memcpy(dst + op, src + ip, n);
+            ip += n;
+            op += n;
+        } else {
+            n = (u_int)c + 3;
+            if (ip >= clen || op + n > raw)
+                return -1;
+            memset(dst + op, src[ip++], n);
+            op += n;
+        }
+    }
+    return op == raw ? 0 : -1;
+}
+
+/* Читает картинку по номеру прямо с её сектора и распаковывает в dst. */
 u_long *cd_pak_load(int index, void *dst, int cap, int *size)
 {
     const u_char *e;
     CdlLOC loc;
-    u_int sector, bytes;
+    u_int sector, bytes, raw;
     int attempt, base;
+    u_char *scratch;
 
     cd_err = CD_ERR_NONE;
     if (!pak_ready || index < 0 || index >= pak_count)
         return NULL;
+
+    e = pak_index + 8 + index * 12;
+    sector = pak_rd32(e);
+    bytes  = pak_rd32(e + 4);
+    raw    = pak_rd32(e + 8);
+
+    /* Сжатый поток читается в общий буфер, распакованный идёт в dst.
+       Если dst и есть этот буфер, распаковка затрёт ещё не прочитанное. */
+    scratch = (u_char *)cd_scratch();
+    if ((u_char *)dst == scratch)
+        return NULL;
+    if ((int)raw > cap || (int)((bytes + 2047) / 2048 * 2048) > TMP_SIZE) {
+        LOG("cd: pak entry %d too big (%d -> %d)\n", index, bytes, raw);
+        return NULL;
+    }
 
     /* Чтение всё равно сорвёт идущую реплику — отмечаем это честно, иначе
        счётчик озвучки потом послал бы приводу паузу посреди чужой работы. */
@@ -241,28 +289,24 @@ u_long *cd_pak_load(int index, void *dst, int cap, int *size)
     mvag_pause_load();
     voice_stop();
 
-    e = pak_index + 8 + index * 8;
-    sector = pak_rd32(e);
-    bytes  = pak_rd32(e + 4);
-
-    if ((int)((bytes + 2047) / 2048 * 2048) > cap) {
-        LOG("cd: pak entry %d too big\n", index);
-        mx_resume_load();
-        mcd_resume_load();
-        mvag_resume_load();
-        return NULL;
-    }
-
     /* Абсолютный сектор = начало файла плюс смещение из указателя. */
     base = CdPosToInt(&pak_file.pos);
 
     for (attempt = 0; attempt < 4; attempt++) {
         CdIntToPos(base + (int)sector, &loc);
         CdControl(CdlSetloc, (u_char *)&loc, 0);
-        CdRead((int)((bytes + 2047) / 2048), (u_long *)dst, CdlModeSpeed);
+        CdRead((int)((bytes + 2047) / 2048), (u_long *)scratch, CdlModeSpeed);
 
         if (cd_wait_read() >= 0) {
-            if (size) *size = (int)bytes;
+            if (pak_unpack(scratch, bytes, (u_char *)dst, raw) < 0) {
+                LOG("cd: pak entry %d unpack failed\n", index);
+                cd_err = CD_ERR_READ;
+                mx_resume_load();
+                mcd_resume_load();
+                mvag_resume_load();
+                return NULL;
+            }
+            if (size) *size = (int)raw;
             mx_resume_load();
             mcd_resume_load();
             mvag_resume_load();
