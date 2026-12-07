@@ -96,6 +96,50 @@ void cd_set_idle(void (*fn)(void))
 }
 
 /*
+ * Кэш результатов поиска по каталогу ISO9660.
+ *
+ * Поиск файла — это чтение каталога и позиционирование головки, на консоли
+ * заметно дороже самого файла. Главы CH00..CH47 и RU00..RU47 грузятся по
+ * кругу, поэтому запоминаем последние найденные записи: повторный переход
+ * в главу идёт сразу на её сектор.
+ */
+#define FIND_CACHE_N 8
+
+typedef struct {
+    char    path[24];
+    CdlFILE file;
+} FindEntry;
+
+static FindEntry find_cache[FIND_CACHE_N];
+static int       find_cache_n;
+static int       find_cache_next;
+
+static int cd_find(const char *path, CdlFILE *out)
+{
+    int i;
+
+    for (i = 0; i < find_cache_n; i++) {
+        if (strcmp(find_cache[i].path, path) == 0) {
+            *out = find_cache[i].file;
+            return 1;
+        }
+    }
+    if (!CdSearchFile(out, (char *)path))
+        return 0;
+
+    if (find_cache_n < FIND_CACHE_N) {
+        i = find_cache_n++;
+    } else {
+        i = find_cache_next;
+        find_cache_next = (find_cache_next + 1) % FIND_CACHE_N;
+    }
+    strncpy(find_cache[i].path, path, sizeof(find_cache[i].path) - 1);
+    find_cache[i].path[sizeof(find_cache[i].path) - 1] = 0;
+    find_cache[i].file = *out;
+    return 1;
+}
+
+/*
  * Ожидание конца чтения.
  *
  * CD_POLL_READ = 1 — опрос с прокруткой секвенсора: музыка не замирает на
@@ -339,7 +383,7 @@ u_long *cd_load_to(const char *path, void *dst, int cap, int *size)
     voice_stop();
     voice_mode_dirty();      /* CdRead ниже выставит свой режим */
 
-    if (!CdSearchFile(&f, (char *)path)) {
+    if (!cd_find(path, &f)) {
         LOG("cd: not found %s\n", path);
         cd_err = CD_ERR_NOTFOUND;
         mx_resume_load();
